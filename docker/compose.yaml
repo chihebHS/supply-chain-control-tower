@@ -1,0 +1,115 @@
+# Local platform: free emulators standing in for the Azure services.
+#   docker compose -f docker/compose.yaml up -d --wait            # infrastructure only
+#   docker compose -f docker/compose.yaml --profile app up -d     # + the application
+name: control-tower
+
+x-app: &app
+  image: ${TOWER_IMAGE:-control-tower:local}
+  build:
+    context: ..
+    dockerfile: Dockerfile
+  env_file:
+    - path: ../.env
+      required: false
+  environment: &app-env
+    TOWER_BUS__BOOTSTRAP_SERVERS: redpanda:9092
+    TOWER_MLFLOW__TRACKING_URI: http://mlflow:5000
+    TOWER_LAKE__ROOT: /data/lake
+    TOWER_STATE_DIR: /data/state
+    TOWER_MLFLOW__FALLBACK_PATH: /data/models/champion
+  volumes:
+    - tower-data:/data
+  restart: unless-stopped
+  profiles: [app]
+
+services:
+  redpanda:
+    # Kafka API broker; Azure Event Hubs exposes the same protocol in production.
+    image: docker.redpanda.com/redpandadata/redpanda:v25.3.4
+    command:
+      - redpanda start
+      - --mode dev-container
+      - --smp 1
+      - --memory 1G
+      - --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr internal://redpanda:9092,external://localhost:19092
+    ports:
+      - "19092:19092"
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  console:
+    # Topic browser (messages, consumer lag, dead letters) on http://localhost:8088
+    image: redpandadata/console:v3.3.2
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+    ports:
+      - "8088:8080"
+    depends_on:
+      redpanda:
+        condition: service_healthy
+
+  mlflow:
+    # Experiment tracking and model registry on http://localhost:5000
+    image: ghcr.io/mlflow/mlflow:v3.18.0
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts
+      --serve-artifacts
+      --allowed-hosts "*"
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow-data:/mlflow
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:5000/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  world:
+    <<: *app
+    command: ["tower", "world"]
+    depends_on:
+      redpanda: {condition: service_healthy}
+
+  pipeline:
+    <<: *app
+    command: ["tower", "pipeline"]
+    depends_on:
+      redpanda: {condition: service_healthy}
+      mlflow: {condition: service_healthy}
+
+  api:
+    <<: *app
+    command: ["tower", "api", "--host", "0.0.0.0", "--port", "8040"]
+    ports:
+      - "8040:8040"
+    environment:
+      <<: *app-env
+      TOWER_API_CORS_ORIGINS: '["http://localhost:3030"]'
+    depends_on:
+      redpanda: {condition: service_healthy}
+
+  web:
+    image: ${TOWER_WEB_IMAGE:-control-tower-web:local}
+    build:
+      context: ../frontend
+    environment:
+      API_URL: http://api:8040
+    ports:
+      - "3030:3030"
+    depends_on: [api]
+    restart: unless-stopped
+    profiles: [app]
+
+volumes:
+  redpanda-data:
+  mlflow-data:
+  tower-data:

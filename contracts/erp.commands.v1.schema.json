@@ -1,0 +1,131 @@
+{
+  "$defs": {
+    "TransferOrderRow": {
+      "additionalProperties": false,
+      "properties": {
+        "order_id": {
+          "title": "Order Id",
+          "type": "string"
+        },
+        "incident_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Incident Id"
+        },
+        "sku": {
+          "title": "Sku",
+          "type": "string"
+        },
+        "quantity": {
+          "exclusiveMinimum": 0,
+          "title": "Quantity",
+          "type": "integer"
+        },
+        "from_site": {
+          "title": "From Site",
+          "type": "string"
+        },
+        "to_site": {
+          "title": "To Site",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "truck",
+            "air"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "cost": {
+          "minimum": 0,
+          "title": "Cost",
+          "type": "number"
+        },
+        "eta": {
+          "format": "date-time",
+          "title": "Eta",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "draft",
+            "approved",
+            "in_transit",
+            "delivered",
+            "rejected"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order_id",
+        "sku",
+        "quantity",
+        "from_site",
+        "to_site",
+        "mode",
+        "cost",
+        "eta",
+        "status"
+      ],
+      "title": "TransferOrderRow",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "An action approved by a human, sent back to the ERP (closed loop).",
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "command_id": {
+      "title": "Command Id",
+      "type": "string"
+    },
+    "kind": {
+      "const": "create_transfer_order",
+      "title": "Kind",
+      "type": "string"
+    },
+    "incident_id": {
+      "title": "Incident Id",
+      "type": "string"
+    },
+    "order": {
+      "$ref": "#/$defs/TransferOrderRow"
+    },
+    "approved_by": {
+      "title": "Approved By",
+      "type": "string"
+    },
+    "approved_at": {
+      "format": "date-time",
+      "title": "Approved At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "command_id",
+    "kind",
+    "incident_id",
+    "order",
+    "approved_by",
+    "approved_at"
+  ],
+  "title": "ErpCommand",
+  "type": "object",
+  "$id": "urn:control-tower:contract:erp.commands:v1",
+  "x-topic": "erp.commands"
+}

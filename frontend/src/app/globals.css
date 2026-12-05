@@ -1,0 +1,114 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+/* Nautical chart world: cool chart paper, chart ink, sounding blue, and the colours of
+   maritime buoyage for risk (starboard green, special-mark yellow, signal red). */
+:root {
+  --paper: #f3f6f8;
+  --surface: #ffffff;
+  --surface-2: #f8fafb;
+  --ink: #10243a;
+  --ink-2: #44566a;
+  --ink-3: #6b7b8c;
+  --rule: #dde5ec;
+  --rule-strong: #c7d3de;
+  --shoal: #d9e6f0;
+  --sounding: #1f5fa8;
+  --sounding-ink: #174a85;
+  --sounding-wash: #e7f0fa;
+  --ok: #1e8a5a;
+  --ok-wash: #e4f3ec;
+  --warn: #e3a21a;
+  --warn-ink: #8a5d00;
+  --warn-wash: #fcf2db;
+  --crit: #d2372b;
+  --crit-ink: #b02a20;
+  --crit-wash: #fbe7e5;
+  --focus: #1f5fa8;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-shoal: var(--shoal);
+  --color-sounding: var(--sounding);
+  --color-sounding-ink: var(--sounding-ink);
+  --color-sounding-wash: var(--sounding-wash);
+  --color-ok: var(--ok);
+  --color-ok-wash: var(--ok-wash);
+  --color-warn: var(--warn);
+  --color-warn-ink: var(--warn-ink);
+  --color-warn-wash: var(--warn-wash);
+  --color-crit: var(--crit);
+  --color-crit-ink: var(--crit-ink);
+  --color-crit-wash: var(--crit-wash);
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+}
+
+html,
+body {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+body {
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Instrument readouts: wide, tabular figures. */
+.readout {
+  font-stretch: 112%;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.01em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.maplibregl-ctrl-attrib {
+  font-size: 10px;
+  background: rgb(255 255 255 / 0.75) !important;
+}
+
+.maplibregl-popup-content {
+  border-radius: 10px;
+  padding: 10px 12px;
+  box-shadow: 0 6px 24px rgb(16 36 58 / 0.14);
+  font-family: var(--font-sans);
+  color: var(--ink);
+}
+
+@keyframes live-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.live-dot {
+  animation: live-dot 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,54 @@
+# Public reference geography: container ports (UN/LOCODE) and sea-lane waypoints.
+# Waypoints keep routes on water at the precision a world map needs; they are not
+# navigation data.
+
+ports:
+  CNSHA: {name: Shanghai, country: CN, lat: 31.23, lon: 121.80}
+  CNYTN: {name: Yantian (Shenzhen), country: CN, lat: 22.55, lon: 114.28}
+  KRPUS: {name: Busan, country: KR, lat: 35.08, lon: 129.06}
+  SGSIN: {name: Singapore, country: SG, lat: 1.26, lon: 103.84}
+  INNSA: {name: Nhava Sheva (Mumbai), country: IN, lat: 18.95, lon: 72.94}
+  USNYC: {name: New York, country: US, lat: 40.66, lon: -74.05}
+  BRSSZ: {name: Santos, country: BR, lat: -23.98, lon: -46.30}
+  NLRTM: {name: Rotterdam, country: NL, lat: 51.95, lon: 4.05}
+  DEHAM: {name: Hamburg, country: DE, lat: 53.54, lon: 9.97}
+  BEANR: {name: Antwerp, country: BE, lat: 51.30, lon: 4.30}
+  FRLEH: {name: Le Havre, country: FR, lat: 49.48, lon: 0.11}
+  ESALG: {name: Algeciras, country: ES, lat: 36.13, lon: -5.43}
+  ITGOA: {name: Genoa, country: IT, lat: 44.40, lon: 8.92}
+
+# Named legs, each a list of [lat, lon]. Routes are concatenations of legs.
+legs:
+  shanghai_out: [[31.23, 121.80], [30.40, 123.20], [27.50, 122.40], [24.60, 119.90]]
+  busan_out: [[35.08, 129.06], [34.20, 128.60], [33.00, 127.20], [29.50, 124.20], [24.60, 119.90]]
+  yantian_out: [[22.55, 114.28], [21.80, 114.60]]
+  taiwan_to_scs: [[24.60, 119.90], [22.30, 117.20], [21.80, 114.60]]
+  scs_to_singapore: [[21.80, 114.60], [16.00, 112.80], [10.00, 109.80], [5.20, 105.80], [1.26, 103.84]]
+  singapore_to_aden: [[1.26, 103.84], [2.60, 101.00], [5.80, 97.00], [6.10, 94.80], [5.60, 80.60], [7.80, 73.00], [12.00, 56.00]]
+  mumbai_out: [[18.95, 72.94], [18.30, 71.50], [12.00, 56.00]]
+  aden_to_suez: [[12.00, 56.00], [11.95, 52.20], [12.40, 45.00], [12.60, 43.40], [15.00, 41.80], [20.00, 38.40], [24.50, 35.80], [27.60, 33.80], [29.90, 32.55], [31.30, 32.35]]
+  med_east_to_sicily: [[31.30, 32.35], [33.60, 27.50], [34.00, 24.00], [35.80, 18.00], [36.30, 14.50], [37.40, 11.60], [37.70, 7.00]]
+  west_med_to_gibraltar: [[37.70, 7.00], [37.00, 1.00], [36.30, -2.50], [35.95, -5.60]]
+  med_to_genoa: [[37.70, 7.00], [40.00, 7.30], [43.00, 8.00], [44.40, 8.92]]
+  gibraltar_to_ushant: [[35.95, -5.60], [36.40, -9.40], [39.00, -10.20], [43.50, -10.00], [46.50, -7.60], [48.50, -5.60]]
+  ushant_to_wight: [[48.50, -5.60], [49.80, -3.00], [50.20, -0.50]]
+  wight_to_dover: [[50.20, -0.50], [50.95, 1.50]]
+  dover_to_rotterdam: [[50.95, 1.50], [51.60, 3.00], [51.95, 4.05]]
+  dover_to_antwerp: [[50.95, 1.50], [51.40, 3.30], [51.30, 4.30]]
+  dover_to_hamburg: [[50.95, 1.50], [52.50, 3.20], [53.70, 5.00], [54.00, 7.90], [53.85, 8.80], [53.54, 9.97]]
+  channel_to_lehavre: [[50.20, -0.50], [49.60, -0.20], [49.48, 0.11]]
+  newyork_out: [[40.66, -74.05], [40.30, -73.20], [41.50, -60.00], [45.00, -40.00], [48.00, -15.00], [48.50, -5.60]]
+  santos_out: [[-23.98, -46.30], [-24.20, -44.50], [-23.50, -41.00], [-18.00, -37.50], [-8.00, -33.60], [-3.00, -33.00], [10.00, -26.00], [30.00, -20.50], [36.20, -9.50], [35.95, -5.60]]
+  gibraltar_to_algeciras: [[35.95, -5.60], [36.13, -5.43]]
+
+# Lane id -> ordered legs. The first point of a lane is its origin port, the last its
+# destination port.
+lanes:
+  CNSHA-NLRTM: [shanghai_out, taiwan_to_scs, scs_to_singapore, singapore_to_aden, aden_to_suez, med_east_to_sicily, west_med_to_gibraltar, gibraltar_to_ushant, ushant_to_wight, wight_to_dover, dover_to_rotterdam]
+  KRPUS-DEHAM: [busan_out, taiwan_to_scs, scs_to_singapore, singapore_to_aden, aden_to_suez, med_east_to_sicily, west_med_to_gibraltar, gibraltar_to_ushant, ushant_to_wight, wight_to_dover, dover_to_hamburg]
+  CNYTN-FRLEH: [yantian_out, scs_to_singapore, singapore_to_aden, aden_to_suez, med_east_to_sicily, west_med_to_gibraltar, gibraltar_to_ushant, ushant_to_wight, channel_to_lehavre]
+  SGSIN-BEANR: [singapore_to_aden, aden_to_suez, med_east_to_sicily, west_med_to_gibraltar, gibraltar_to_ushant, ushant_to_wight, wight_to_dover, dover_to_antwerp]
+  INNSA-ITGOA: [mumbai_out, aden_to_suez, med_east_to_sicily, med_to_genoa]
+  USNYC-FRLEH: [newyork_out, ushant_to_wight, channel_to_lehavre]
+  BRSSZ-ESALG: [santos_out, gibraltar_to_algeciras]
+  CNSHA-ITGOA: [shanghai_out, taiwan_to_scs, scs_to_singapore, singapore_to_aden, aden_to_suez, med_east_to_sicily, med_to_genoa]

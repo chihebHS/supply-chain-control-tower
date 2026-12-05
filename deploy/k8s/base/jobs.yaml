@@ -1,0 +1,58 @@
+# Daily drift report, and an on-demand retraining job (create it from the template:
+#   kubectl -n control-tower create job train-now --from=cronjob/train).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: drift
+spec:
+  schedule: "15 3 * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001}
+          containers:
+            - name: drift
+              image: control-tower
+              args: ["tower", "drift"]
+              envFrom:
+                - configMapRef: {name: tower-config}
+                - secretRef: {name: tower-secrets, optional: true}
+              env: [{name: TOWER_ROLE, value: job}]
+              resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {memory: 1Gi}}
+              volumeMounts: [{name: data, mountPath: /data}]
+          volumes:
+            - name: data
+              persistentVolumeClaim: {claimName: tower-data}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: train
+spec:
+  schedule: "0 4 * * 0"
+  suspend: true  # weekly retraining is opt-in
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001}
+          containers:
+            - name: train
+              image: control-tower
+              args: ["tower", "train"]
+              envFrom:
+                - configMapRef: {name: tower-config}
+                - secretRef: {name: tower-secrets, optional: true}
+              env: [{name: TOWER_ROLE, value: job}]
+              resources: {requests: {cpu: "1", memory: 1Gi}, limits: {memory: 2Gi}}
+              volumeMounts: [{name: data, mountPath: /data}]
+          volumes:
+            - name: data
+              persistentVolumeClaim: {claimName: tower-data}

@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tower-config
+data:
+  TOWER_ENV: azure
+  # Event Hubs Kafka endpoint; the connection string is TOWER_BUS__SASL_PASSWORD in tower-secrets.
+  TOWER_BUS__BOOTSTRAP_SERVERS: evhns-control-tower.servicebus.windows.net:9093
+  TOWER_BUS__SECURITY_PROTOCOL: SASL_SSL
+  TOWER_BUS__SASL_USERNAME: $ConnectionString
+  TOWER_LAKE__ROOT: abfss://lake@stcontroltower.dfs.core.windows.net
+  TOWER_API_CORS_ORIGINS: '["https://control-tower.example.com"]'

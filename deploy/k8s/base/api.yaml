@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  labels: {app.kubernetes.io/name: api, app.kubernetes.io/component: api}
+spec:
+  replicas: 1
+  # The agent team checkpoints to SQLite on the shared volume: one replica at a time.
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: api}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: api, app.kubernetes.io/component: api}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      initContainers:
+        - name: seed-model
+          image: control-tower
+          command: ["sh", "-c", "mkdir -p /data/models && (test -f /data/models/champion/meta.json || cp -r /app/models/champion /data/models/)"]
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: data, mountPath: /data}]
+      containers:
+        - name: api
+          image: control-tower
+          args: ["tower", "api", "--host", "0.0.0.0", "--port", "8040"]
+          ports: [{name: http, containerPort: 8040}]
+          envFrom:
+            - configMapRef: {name: tower-config}
+            - secretRef: {name: tower-secrets, optional: true}
+          env: [{name: TOWER_ROLE, value: api}]
+          readinessProbe:
+            httpGet: {path: /api/health, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /api/health, port: http}
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 200m, memory: 512Mi}
+            limits: {memory: 1Gi}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: data, mountPath: /data}]
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: tower-data}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  selector: {app.kubernetes.io/name: api}
+  ports: [{name: http, port: 8040, targetPort: http}]

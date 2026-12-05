@@ -1,0 +1,100 @@
+{
+  "additionalProperties": false,
+  "description": "One AIS position report (AISStream.io, or a carrier's tracking feed).",
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "mmsi": {
+      "pattern": "^\\d{9}$",
+      "title": "Mmsi",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 64,
+      "title": "Name",
+      "type": "string"
+    },
+    "lat": {
+      "maximum": 90,
+      "minimum": -90,
+      "title": "Lat",
+      "type": "number"
+    },
+    "lon": {
+      "maximum": 180,
+      "minimum": -180,
+      "title": "Lon",
+      "type": "number"
+    },
+    "sog_kn": {
+      "description": "speed over ground, knots",
+      "maximum": 40,
+      "minimum": 0,
+      "title": "Sog Kn",
+      "type": "number"
+    },
+    "cog_deg": {
+      "description": "course over ground",
+      "exclusiveMaximum": 360,
+      "minimum": 0,
+      "title": "Cog Deg",
+      "type": "number"
+    },
+    "nav_status": {
+      "default": "unknown",
+      "enum": [
+        "under_way",
+        "at_anchor",
+        "moored",
+        "unknown"
+      ],
+      "title": "Nav Status",
+      "type": "string"
+    },
+    "destination": {
+      "anyOf": [
+        {
+          "maxLength": 32,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Destination"
+    },
+    "observed_at": {
+      "format": "date-time",
+      "title": "Observed At",
+      "type": "string"
+    },
+    "source": {
+      "enum": [
+        "aisstream",
+        "carrier-feed",
+        "market-sim"
+      ],
+      "title": "Source",
+      "type": "string"
+    }
+  },
+  "required": [
+    "mmsi",
+    "name",
+    "lat",
+    "lon",
+    "sog_kn",
+    "cog_deg",
+    "observed_at",
+    "source"
+  ],
+  "title": "VesselPosition",
+  "type": "object",
+  "$id": "urn:control-tower:contract:ais.positions:v1",
+  "x-topic": "ais.positions"
+}

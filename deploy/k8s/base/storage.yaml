@@ -1,0 +1,11 @@
+# Lake, incident store and simulator state. Single-node clusters can use ReadWriteOnce;
+# the prod overlay switches to a ReadWriteMany class (Azure Files) or to ADLS via abfss.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tower-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi

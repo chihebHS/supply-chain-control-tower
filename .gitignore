@@ -1,0 +1,33 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Local data produced at runtime
+lake/
+state/
+logs/
+mlruns/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Terraform
+infra/terraform/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+backend.hcl
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

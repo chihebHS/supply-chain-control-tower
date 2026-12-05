@@ -1,0 +1,7 @@
+# In-cluster stand-ins for the managed services: Redpanda (Kafka API, like Event Hubs) and
+# an MLflow tracking server. Used by the local overlay; prod points at Azure instead.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - redpanda.yaml
+  - mlflow.yaml

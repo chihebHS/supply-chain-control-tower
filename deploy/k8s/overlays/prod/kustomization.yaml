@@ -1,0 +1,29 @@
+# Managed cluster (AKS or any CNCF cluster) against Azure services: Event Hubs for the bus,
+# ADLS Gen2 for the lake, Azure ML (MLflow) for tracking. Images come from GHCR; CI pins
+# the tag with `kustomize edit set image`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+images:
+  - name: control-tower
+    newName: ghcr.io/OWNER/control-tower
+    newTag: latest
+  - name: control-tower-web
+    newName: ghcr.io/OWNER/control-tower-web
+    newTag: latest
+patches:
+  - path: config.yaml
+  - target: {kind: PersistentVolumeClaim, name: tower-data}
+    patch: |-
+      - op: replace
+        path: /spec/accessModes
+        value: [ReadWriteMany]
+      - op: add
+        path: /spec/storageClassName
+        value: azurefile-csi
+  - target: {kind: Ingress, name: control-tower}
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: control-tower.example.com

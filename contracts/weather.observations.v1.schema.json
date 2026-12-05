@@ -1,0 +1,86 @@
+{
+  "additionalProperties": false,
+  "description": "Marine weather at the centre of one H3 cell along the shipping lanes.",
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "cell": {
+      "title": "Cell",
+      "type": "string"
+    },
+    "lat": {
+      "maximum": 90,
+      "minimum": -90,
+      "title": "Lat",
+      "type": "number"
+    },
+    "lon": {
+      "maximum": 180,
+      "minimum": -180,
+      "title": "Lon",
+      "type": "number"
+    },
+    "wave_height_m": {
+      "maximum": 30,
+      "minimum": 0,
+      "title": "Wave Height M",
+      "type": "number"
+    },
+    "wind_speed_kn": {
+      "maximum": 150,
+      "minimum": 0,
+      "title": "Wind Speed Kn",
+      "type": "number"
+    },
+    "wind_gust_kn": {
+      "anyOf": [
+        {
+          "maximum": 200,
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Wind Gust Kn"
+    },
+    "observed_at": {
+      "format": "date-time",
+      "title": "Observed At",
+      "type": "string"
+    },
+    "valid_until": {
+      "format": "date-time",
+      "title": "Valid Until",
+      "type": "string"
+    },
+    "source": {
+      "enum": [
+        "open-meteo",
+        "scenario"
+      ],
+      "title": "Source",
+      "type": "string"
+    }
+  },
+  "required": [
+    "cell",
+    "lat",
+    "lon",
+    "wave_height_m",
+    "wind_speed_kn",
+    "observed_at",
+    "valid_until",
+    "source"
+  ],
+  "title": "WeatherObservation",
+  "type": "object",
+  "$id": "urn:control-tower:contract:weather.observations:v1",
+  "x-topic": "weather.observations"
+}

@@ -1,0 +1,59 @@
+name: deploy-azure
+
+# Manual only: the Azure environment costs money while it exists, so it is created for a
+# demo and destroyed afterwards. Uses OIDC federation, no stored Azure credentials.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: plan, apply or destroy
+        type: choice
+        options: [plan, apply, destroy]
+        default: plan
+      image_tag:
+        description: image tag to deploy
+        default: latest
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    environment: azure
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_budget_emails: ${{ vars.BUDGET_EMAILS }}
+      TF_VAR_image_registry: ghcr.io/${{ github.repository_owner }}
+      TF_VAR_image_tag: ${{ inputs.image_tag }}
+      TF_VAR_llm_api_key: ${{ secrets.LLM_API_KEY }}
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - name: Init
+        run: |
+          terraform init -input=false \
+            -backend-config="resource_group_name=${{ vars.TFSTATE_RESOURCE_GROUP }}" \
+            -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}" \
+            -backend-config="container_name=tfstate" \
+            -backend-config="key=control-tower.tfstate" \
+            -backend-config="use_oidc=true" \
+            -backend-config="use_azuread_auth=true"
+      - if: inputs.action == 'plan'
+        run: terraform plan -input=false
+      - if: inputs.action == 'apply'
+        run: terraform apply -input=false -auto-approve
+      - if: inputs.action == 'destroy'
+        run: terraform destroy -input=false -auto-approve

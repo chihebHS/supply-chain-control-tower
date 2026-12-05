@@ -1,0 +1,89 @@
+# Company profile. Everything company-specific lives here: sites, products, contracts,
+# carriers and transport rates. Onboarding another company means writing this file and
+# pointing its ERP change feed and carrier tracking at the platform; no code changes.
+#
+# This profile describes a fictitious manufacturer used for the demo.
+
+tenant_id: demo-industrie
+name: Nordvale Industries
+industry: Industrial equipment manufacturing
+currency: EUR
+timezone: Europe/Paris
+
+risk:
+  sla_breach_hours: 24        # a shipment breaches its SLA when it arrives > 24 h late
+  alert_threshold: 0.70       # predicted breach probability that wakes the agent team
+  approval_required_above: 5000  # mitigation cost (EUR) that needs a human approval
+
+plants:
+  - id: PLT-LIL
+    name: Usine de Lille
+    lat: 50.63
+    lon: 3.06
+    line_stop_cost_per_hour: 32000
+  - id: PLT-TRN
+    name: Usine de Turin
+    lat: 45.07
+    lon: 7.69
+    line_stop_cost_per_hour: 24000
+  - id: PLT-DUI
+    name: Usine de Duisbourg
+    lat: 51.43
+    lon: 6.76
+    line_stop_cost_per_hour: 28000
+
+warehouses:
+  - {id: WH-LYS, name: Entrepôt de Lyon, lat: 45.76, lon: 4.84}
+  - {id: WH-RTM, name: Hub de Rotterdam, lat: 51.92, lon: 4.48}
+  - {id: WH-HAM, name: Entrepôt de Hambourg, lat: 53.55, lon: 10.00}
+  - {id: WH-BCN, name: Entrepôt de Barcelone, lat: 41.39, lon: 2.17}
+  - {id: WH-MIL, name: Entrepôt de Milan, lat: 45.46, lon: 9.19}
+
+skus:
+  - {sku: SNS-4471, name: Capteur de pression industriel, unit_cost: 38, unit_weight_kg: 0.4, criticality: high}
+  - {sku: MTR-2210, name: Servomoteur 2 kW, unit_cost: 410, unit_weight_kg: 9.5, criticality: high}
+  - {sku: PCB-0915, name: Carte de commande, unit_cost: 95, unit_weight_kg: 0.3, criticality: high}
+  - {sku: BRG-7702, name: Roulement à billes, unit_cost: 12, unit_weight_kg: 0.8, criticality: medium}
+  - {sku: HYD-3340, name: Vérin hydraulique, unit_cost: 260, unit_weight_kg: 14.0, criticality: medium}
+  - {sku: CBL-1180, name: Faisceau de câbles, unit_cost: 22, unit_weight_kg: 1.1, criticality: low}
+  - {sku: VLV-5521, name: Électrovanne, unit_cost: 74, unit_weight_kg: 1.6, criticality: medium}
+  - {sku: BAT-6610, name: Module batterie 48 V, unit_cost: 520, unit_weight_kg: 18.0, criticality: high}
+
+# Daily consumption of each SKU by each plant (units/day).
+consumption:
+  PLT-LIL: {SNS-4471: 1800, PCB-0915: 600, CBL-1180: 900, BRG-7702: 1200}
+  PLT-TRN: {MTR-2210: 120, HYD-3340: 80, VLV-5521: 300, BRG-7702: 700}
+  PLT-DUI: {BAT-6610: 90, MTR-2210: 70, SNS-4471: 900, PCB-0915: 350}
+
+# Supply lanes: which SKUs come from which origin, to which plant, through which port.
+supply:
+  - {lane: CNSHA-NLRTM, skus: [SNS-4471, PCB-0915], plant: PLT-LIL}
+  - {lane: KRPUS-DEHAM, skus: [BAT-6610, PCB-0915], plant: PLT-DUI}
+  - {lane: CNYTN-FRLEH, skus: [CBL-1180, SNS-4471], plant: PLT-LIL}
+  - {lane: SGSIN-BEANR, skus: [BRG-7702, SNS-4471], plant: PLT-DUI}
+  - {lane: INNSA-ITGOA, skus: [VLV-5521, BRG-7702], plant: PLT-TRN}
+  - {lane: USNYC-FRLEH, skus: [PCB-0915], plant: PLT-LIL}
+  - {lane: BRSSZ-ESALG, skus: [HYD-3340], plant: PLT-TRN}
+  - {lane: CNSHA-ITGOA, skus: [MTR-2210, HYD-3340], plant: PLT-TRN}
+
+carriers:
+  - {id: CR-ATL, name: Atlas Ocean Lines, reliability: 0.93}
+  - {id: CR-BOR, name: Boreal Container Shipping, reliability: 0.88}
+  - {id: CR-MER, name: Meridian Feeder Group, reliability: 0.81}
+  - {id: CR-CAP, name: Capstan Maritime, reliability: 0.90}
+
+# Customer contracts served by each plant, with their late-delivery penalties.
+customers:
+  - {id: CUS-AER, name: Aerolis, plant: PLT-LIL, penalty_per_day: 8500, service_level: 0.98}
+  - {id: CUS-RAI, name: Railtec Europa, plant: PLT-TRN, penalty_per_day: 6200, service_level: 0.96}
+  - {id: CUS-ENR, name: Enerkraft, plant: PLT-DUI, penalty_per_day: 9800, service_level: 0.98}
+
+transport:
+  truck_cost_per_km: 1.85
+  truck_fixed_cost: 350
+  truck_speed_kmh: 62
+  truck_capacity_kg: 22000
+  handling_hours: 4
+  air_cost_per_kg: 6.4
+  air_fixed_cost: 2500
+  air_lead_hours: 30

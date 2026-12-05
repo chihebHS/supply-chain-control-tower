@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redpanda
+  labels: {app.kubernetes.io/name: redpanda}
+spec:
+  serviceName: redpanda
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: redpanda}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: redpanda}
+    spec:
+      containers:
+        - name: redpanda
+          image: docker.redpanda.com/redpandadata/redpanda:v25.3.4
+          args:
+            - redpanda
+            - start
+            - --mode=dev-container
+            - --smp=1
+            - --memory=1G
+            - --kafka-addr=0.0.0.0:9092
+            - --advertise-kafka-addr=redpanda:9092
+          ports: [{name: kafka, containerPort: 9092}]
+          readinessProbe:
+            exec: {command: ["sh", "-c", "rpk cluster health | grep -E 'Healthy:.+true'"]}
+            periodSeconds: 10
+          resources: {requests: {cpu: 250m, memory: 1280Mi}, limits: {memory: 1536Mi}}
+          volumeMounts: [{name: data, mountPath: /var/lib/redpanda/data}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 5Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redpanda
+spec:
+  selector: {app.kubernetes.io/name: redpanda}
+  ports: [{name: kafka, port: 9092, targetPort: kafka}]

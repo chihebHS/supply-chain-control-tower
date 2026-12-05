@@ -1,0 +1,15 @@
+{
+  "version": "v2",
+  "metrics": {
+    "roc_auc": 0.9714,
+    "pr_auc": 0.8669,
+    "brier": 0.0299,
+    "precision_at_threshold": 0.9604,
+    "recall_at_threshold": 0.6116,
+    "f1_at_threshold": 0.7473,
+    "positive_rate": 0.0959,
+    "delay_mae_h": 8.3591,
+    "best_iteration": 253.0,
+    "champion_pr_auc_same_test": 0.8198
+  }
+}

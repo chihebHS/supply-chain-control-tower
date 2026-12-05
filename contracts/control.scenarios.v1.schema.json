@@ -1,0 +1,100 @@
+{
+  "additionalProperties": false,
+  "description": "What-if disruption injected from the control tower (demo and stress testing).",
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "scenario_id": {
+      "title": "Scenario Id",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "storm",
+        "strike",
+        "canal_closure"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "lat": {
+      "anyOf": [
+        {
+          "maximum": 90,
+          "minimum": -90,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Lat"
+    },
+    "lon": {
+      "anyOf": [
+        {
+          "maximum": 180,
+          "minimum": -180,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Lon"
+    },
+    "port": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Port"
+    },
+    "radius_cells": {
+      "default": 2,
+      "maximum": 4,
+      "minimum": 0,
+      "title": "Radius Cells",
+      "type": "integer"
+    },
+    "severity": {
+      "default": 3,
+      "maximum": 3,
+      "minimum": 1,
+      "title": "Severity",
+      "type": "integer"
+    },
+    "duration_h": {
+      "default": 72.0,
+      "exclusiveMinimum": 0,
+      "maximum": 720,
+      "title": "Duration H",
+      "type": "number"
+    },
+    "requested_at": {
+      "format": "date-time",
+      "title": "Requested At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "scenario_id",
+    "kind",
+    "requested_at"
+  ],
+  "title": "Scenario",
+  "type": "object",
+  "$id": "urn:control-tower:contract:control.scenarios:v1",
+  "x-topic": "control.scenarios"
+}

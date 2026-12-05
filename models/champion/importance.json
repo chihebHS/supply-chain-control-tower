@@ -1,0 +1,17 @@
+{
+  "remaining_nm": 8.088679313659668,
+  "progress": 6.935245513916016,
+  "avg_sog_kn": 7.484597206115723,
+  "hours_to_promise": 33.99026107788086,
+  "eta_h": 14.270119667053223,
+  "slack_h": 48.775386810302734,
+  "wave_now_m": 12.35155963897705,
+  "wind_now_kn": 5.503639221191406,
+  "wave_ahead_max_m": 14.379050254821777,
+  "wind_ahead_max_kn": 9.09585952758789,
+  "storm_cells_ahead": 51.42366409301758,
+  "dest_severity": 78.48968505859375,
+  "dest_congestion": 12.536182403564453,
+  "route_blocked": 336.6549072265625,
+  "carrier_reliability": 5.066061973571777
+}

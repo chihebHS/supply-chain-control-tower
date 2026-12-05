@@ -1,0 +1,15 @@
+# Non-secret settings shared by every workload. Secrets (Groq key, Event Hubs connection
+# string, storage key, Slack webhook) go in the "tower-secrets" Secret, see deploy/README.md.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tower-config
+data:
+  TOWER_ENV: local
+  TOWER_BUS__BOOTSTRAP_SERVERS: redpanda:9092
+  TOWER_MLFLOW__TRACKING_URI: http://mlflow:5000
+  TOWER_MLFLOW__FALLBACK_PATH: /data/models/champion
+  TOWER_LAKE__ROOT: /data/lake
+  TOWER_STATE_DIR: /data/state
+  TOWER_API_CORS_ORIGINS: '["http://control-tower.localhost"]'
+  MLFLOW_ENABLE_ARTIFACTS_PROGRESS_BAR: "false"

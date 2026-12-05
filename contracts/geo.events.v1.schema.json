@@ -1,0 +1,109 @@
+{
+  "additionalProperties": false,
+  "description": "A disruption reported in the news (GDELT) or injected as a scenario.",
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "event_id": {
+      "maxLength": 80,
+      "minLength": 6,
+      "title": "Event Id",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "strike",
+        "closure",
+        "congestion",
+        "blockade",
+        "storm",
+        "security"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "port": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Port"
+    },
+    "cell": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Cell"
+    },
+    "severity": {
+      "maximum": 3,
+      "minimum": 1,
+      "title": "Severity",
+      "type": "integer"
+    },
+    "title": {
+      "maxLength": 300,
+      "title": "Title",
+      "type": "string"
+    },
+    "url": {
+      "anyOf": [
+        {
+          "maxLength": 1000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Url"
+    },
+    "observed_at": {
+      "format": "date-time",
+      "title": "Observed At",
+      "type": "string"
+    },
+    "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+    },
+    "source": {
+      "enum": [
+        "gdelt",
+        "scenario"
+      ],
+      "title": "Source",
+      "type": "string"
+    }
+  },
+  "required": [
+    "event_id",
+    "kind",
+    "severity",
+    "title",
+    "observed_at",
+    "expires_at",
+    "source"
+  ],
+  "title": "GeoEvent",
+  "type": "object",
+  "$id": "urn:control-tower:contract:geo.events:v1",
+  "x-topic": "geo.events"
+}

@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pipeline
+  labels: {app.kubernetes.io/name: pipeline, app.kubernetes.io/component: lakehouse}
+spec:
+  replicas: 1
+  # Singleton: it owns the Delta Lake writers (one writer per table). Recreate avoids two copies running during a rollout.
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: pipeline}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: pipeline, app.kubernetes.io/component: lakehouse}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      initContainers:
+        - name: seed-model
+          image: control-tower
+          command: ["sh", "-c", "mkdir -p /data/models && (test -f /data/models/champion/meta.json || cp -r /app/models/champion /data/models/)"]
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: data, mountPath: /data}]
+      containers:
+        - name: pipeline
+          image: control-tower
+          args: ["tower", "pipeline"]
+          envFrom:
+            - configMapRef: {name: tower-config}
+            - secretRef: {name: tower-secrets, optional: true}
+          env: [{name: TOWER_ROLE, value: pipeline}]
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {memory: 1Gi}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: data, mountPath: /data}]
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: tower-data}

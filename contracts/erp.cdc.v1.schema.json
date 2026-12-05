@@ -1,0 +1,103 @@
+{
+  "$defs": {
+    "CdcSource": {
+      "additionalProperties": false,
+      "properties": {
+        "connector": {
+          "title": "Connector",
+          "type": "string"
+        },
+        "tenant": {
+          "title": "Tenant",
+          "type": "string"
+        },
+        "table": {
+          "enum": [
+            "shipments",
+            "inventory",
+            "transfer_orders"
+          ],
+          "title": "Table",
+          "type": "string"
+        },
+        "lsn": {
+          "description": "log sequence number, monotonic per table",
+          "minimum": 0,
+          "title": "Lsn",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "connector",
+        "tenant",
+        "table",
+        "lsn"
+      ],
+      "title": "CdcSource",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A row change from the ERP, shaped like a Debezium envelope.",
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "op": {
+      "enum": [
+        "c",
+        "u",
+        "d",
+        "r"
+      ],
+      "title": "Op",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/CdcSource"
+    },
+    "ts_ms": {
+      "exclusiveMinimum": 0,
+      "title": "Ts Ms",
+      "type": "integer"
+    },
+    "before": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Before"
+    },
+    "after": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "After"
+    }
+  },
+  "required": [
+    "op",
+    "source",
+    "ts_ms"
+  ],
+  "title": "CdcEvent",
+  "type": "object",
+  "$id": "urn:control-tower:contract:erp.cdc:v1",
+  "x-topic": "erp.cdc"
+}
