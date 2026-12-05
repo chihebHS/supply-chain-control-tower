@@ -251,8 +251,8 @@ export default function IncidentPage({ params }: { params: Promise<{ id: string 
         </div>
       </header>
 
-      <div className="grid gap-4 px-4 py-5 md:px-8 xl:grid-cols-[minmax(0,1fr)_400px]">
-        <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-4 px-4 py-5 md:px-8 xl:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="min-w-0 space-y-4">
           {r && (
             <Panel title="Synthèse pour la direction">
               <p className="text-[14px] leading-relaxed text-ink">{r.executive_summary}</p>
@@ -288,12 +288,7 @@ export default function IncidentPage({ params }: { params: Promise<{ id: string 
 
           {imp && (
             <Panel title="Impact stock et financier" aside={imp.criticality}>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <Stat label="Couverture usine" value={hours(imp.expected.coverage_h)} />
-                <Stat label="Arrêt de ligne prévu" value={hours(imp.expected.stockout_h)} tone={imp.expected.stockout_h > 0 ? "crit" : "ok"} />
-                <Stat label="Exposition" value={money(imp.expected.exposure, true)} />
-                <Stat label="Coût d'arrêt" value={money(imp.line_stop_cost_per_hour)} sub="par heure" />
-              </div>
+              <ImpactSplit imp={imp} />
               <p className="mt-3 text-[13px] text-ink-2">{imp.narrative}</p>
             </Panel>
           )}
@@ -341,7 +336,7 @@ export default function IncidentPage({ params }: { params: Promise<{ id: string 
           )}
         </div>
 
-        <div className="space-y-4 xl:sticky xl:top-4 xl:self-start">
+        <div className="min-w-0 space-y-4 xl:sticky xl:top-4 xl:self-start">
           {inc.status === "awaiting_approval" && <DecisionForm inc={inc} onDone={reload} />}
           <Panel title="Équipe d'agents">
             <Timeline inc={inc} />
@@ -391,6 +386,36 @@ export default function IncidentPage({ params }: { params: Promise<{ id: string 
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+type Impact = NonNullable<Incident["impact"]>;
+
+/** Splits the stoppage into what the delay causes and what would happen even on time. */
+function ImpactSplit({ imp }: { imp: Impact }) {
+  const e = imp.expected;
+  // Incidents created before the split only carry the total.
+  const delayH = e.delay_stockout_h ?? e.stockout_h;
+  const delayCost = e.delay_exposure ?? e.exposure;
+  const structH = e.structural_stockout_h ?? 0;
+  const structCost = e.structural_exposure ?? 0;
+  return (
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <Stat label="Couverture usine" value={hours(e.coverage_h)} sub={`${money(imp.line_stop_cost_per_hour)} par heure d'arrêt`} />
+      <Stat
+        label="Arrêt causé par le retard"
+        value={hours(delayH)}
+        tone={delayH > 0 ? "crit" : "ok"}
+        sub={delayH > 0 ? money(delayCost, true) : "Aucun coût dû au retard"}
+      />
+      <Stat
+        label="Rupture structurelle"
+        value={hours(structH)}
+        tone={structH > 0 ? "warn" : "ok"}
+        sub={structH > 0 ? `${money(structCost, true)}, même à l'heure` : "Stock suffisant si à l'heure"}
+      />
+      <Stat label="Arrêt total prévu" value={hours(e.stockout_h)} sub={money(e.exposure, true)} />
     </div>
   );
 }

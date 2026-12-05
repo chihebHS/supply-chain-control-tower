@@ -85,7 +85,7 @@ function Detail({ id, threshold, onClose }: { id: string; threshold: number; onC
               <Stat
                 label="Stock usine"
                 value={<span className="text-[15px]">{hours(s.plant_coverage_h)}</span>}
-                sub={s.stockout_h > 0 ? `${hours(s.stockout_h)} d'arrêt si retard` : "Pas de rupture prévue"}
+                sub={stockSub(s)}
               />
             </div>
           </Panel>
@@ -255,4 +255,12 @@ export default function Page() {
       <Shipments />
     </Suspense>
   );
+}
+
+function stockSub(s: Shipment): string {
+  const structural = s.structural_stockout_h ?? 0;
+  const ifLate = s.delay_stockout_if_late_h ?? s.stockout_h;
+  if (structural > 0) return `Rupture même à l'heure : ${hours(structural)}`;
+  if (ifLate > 0) return `${hours(ifLate)} d'arrêt si retard`;
+  return "Pas de rupture prévue";
 }

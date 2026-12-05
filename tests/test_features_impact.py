@@ -84,3 +84,25 @@ def test_plant_that_does_not_consume_has_no_exposure(tenant, now) -> None:  # ty
     impact = _assess(tenant, now, daily_consumption=0.0, on_hand=0, delay_h=200)
     assert impact.exposure == 0
     assert impact.as_dict()["coverage_h"] is None
+
+
+def test_delay_cost_excludes_the_structural_shortage(tenant, now) -> None:  # type: ignore[no-untyped-def]
+    # One day of stock, the ship is due in two days: the plant stops even if it is on time.
+    on_time = _assess(tenant, now, on_hand=90, delay_h=0)
+    late = _assess(tenant, now, on_hand=90, delay_h=72)
+    assert on_time.structural_stockout_h > 0
+    assert on_time.delay_stockout_h == 0
+    assert on_time.delay_exposure == 0
+    # The structural part does not depend on the delay; only the extra 72 h are its cost.
+    assert late.structural_stockout_h == pytest.approx(on_time.structural_stockout_h)
+    assert late.delay_stockout_h == pytest.approx(72, abs=0.2)
+    assert late.stockout_h == pytest.approx(late.structural_stockout_h + late.delay_stockout_h, abs=0.2)
+    assert late.exposure == pytest.approx(late.structural_exposure + late.delay_exposure, abs=2)
+
+
+def test_delay_only_shortage_is_fully_attributed_to_the_delay(tenant, now) -> None:  # type: ignore[no-untyped-def]
+    # Stock lasts past the planned arrival: every hour of stoppage comes from the delay.
+    impact = _assess(tenant, now, on_hand=90 * 4, delay_h=96)
+    assert impact.structural_stockout_h == 0
+    assert impact.delay_stockout_h == pytest.approx(impact.stockout_h)
+    assert impact.delay_exposure == impact.exposure > 0

@@ -219,12 +219,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "value_at_risk",
             "exposure_if_late",
             "stockout_h",
+            "delay_stockout_if_late_h",
+            "structural_stockout_h",
+            "structural_exposure",
             "plant_coverage_h",
             "risk_level",
             "model_version",
             "as_of",
         ]
-        rows = _rows(df.select(cols).sort("p_breach", descending=True))
+        rows = _rows(df.select([c for c in cols if c in df.columns]).sort("p_breach", descending=True))
         carriers = {c.id: c.name for c in tenant.carriers}
         for r in rows:
             r["carrier"] = carriers.get(r["carrier_id"], r["carrier_id"])

@@ -59,8 +59,8 @@ consumption:
 supply:
   - {lane: CNSHA-NLRTM, skus: [SNS-4471, PCB-0915], plant: PLT-LIL}
   - {lane: KRPUS-DEHAM, skus: [BAT-6610, PCB-0915], plant: PLT-DUI}
-  - {lane: CNYTN-FRLEH, skus: [CBL-1180, SNS-4471], plant: PLT-LIL}
-  - {lane: SGSIN-BEANR, skus: [BRG-7702, SNS-4471], plant: PLT-DUI}
+  - {lane: CNYTN-FRLEH, skus: [CBL-1180, SNS-4471, BRG-7702], plant: PLT-LIL}
+  - {lane: SGSIN-BEANR, skus: [MTR-2210, SNS-4471], plant: PLT-DUI}
   - {lane: INNSA-ITGOA, skus: [VLV-5521, BRG-7702], plant: PLT-TRN}
   - {lane: USNYC-FRLEH, skus: [PCB-0915], plant: PLT-LIL}
   - {lane: BRSSZ-ESALG, skus: [HYD-3340], plant: PLT-TRN}

@@ -130,7 +130,8 @@ export default function DataPage() {
 
           <Panel title="Messages rejetés par les contrats" pad={false} aside={`${num(data.dead_letter_total)} au total`}>
             {data.dead_letters.length ? (
-              <table className="w-full text-left text-[13px]">
+              <div className="overflow-x-auto">
+              <table className="w-full min-w-[520px] text-left text-[13px]">
                 <thead className="border-b border-rule text-[12px] text-ink-3">
                   <tr>
                     <th className="px-4 py-2 font-medium">Reçu le</th>
@@ -152,6 +153,7 @@ export default function DataPage() {
                   ))}
                 </tbody>
               </table>
+              </div>
             ) : (
               <Empty title="Aucun message rejeté">Tout ce qui est arrivé sur le bus respectait son contrat.</Empty>
             )}

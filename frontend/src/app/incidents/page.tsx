@@ -35,9 +35,9 @@ export default function Incidents() {
             <h2 id="waiting" className="mb-2 text-[14px] font-semibold">
               En attente de votre décision
             </h2>
-            <ul className="grid gap-2 lg:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-2 lg:grid-cols-2">
               {waiting.map((i) => (
-                <li key={i.id}>
+                <li key={i.id} className="min-w-0">
                   <Link
                     href={`/incidents/${i.id}`}
                     className="block rounded-[10px] border border-warn/50 bg-surface px-4 py-3 shadow-[0_0_0_3px_var(--warn-wash)] hover:border-warn"

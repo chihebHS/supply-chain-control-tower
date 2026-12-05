@@ -279,7 +279,6 @@ class AgentTeam:
                 tool="assess_business_impact",
             )
         )
-        exp = data["expected"]
         rule = self._criticality(data)
         if self.llm_enabled:
             try:
@@ -287,6 +286,10 @@ class AgentTeam:
                     "Tu es l'agent Financier & Stock. À partir de l'évaluation d'impact fournie (calculée par les outils), "
                     "qualifie la criticité (CRITIQUE, HAUTE, MOYENNE, FAIBLE) et rédige une synthèse courte pour un directeur "
                     "supply chain : produit, stock usine, moment de la rupture, coût de l'arrêt de ligne, exposition. "
+                    "Sépare toujours deux choses : le coût causé par le retard (delay_stockout_h, delay_exposure) et "
+                    "la rupture structurelle (structural_stockout_h, structural_exposure), qui aurait lieu même si le "
+                    "navire arrivait à l'heure parce que le stock usine est trop bas pour le délai prévu ; "
+                    "celle-ci relève de la planification, pas du transporteur. "
                     "Tu peux interroger les tables Gold en SQL (query_gold) pour vérifier les stocks ou les autres arrivages. "
                     "Ne calcule rien toi-même, reprends les chiffres. Réponds en français."
                 )
@@ -322,27 +325,7 @@ class AgentTeam:
         trace.append(
             _step(state, "impact", "tool", "query_gold(SELECT … FROM inventory_coverage)", tool="query_gold")
         )
-        if exp["stockout_h"] > 0:
-            narrative = (
-                f"Criticité {rule} : la cargaison transporte {data['quantity']:,} × {data['sku_name']}. ".replace(
-                    ",", " "
-                )
-                + (
-                    f"Le stock de l'{_lower_first(data['plant'])} est déjà épuisé"
-                    if exp["coverage_h"] is not None and exp["coverage_h"] < 1
-                    else f"Le stock de l'{_lower_first(data['plant'])} tombe à zéro dans {exp['coverage_h']:.0f} h"
-                )
-                + f" : {exp['stockout_h']:.0f} h d'arrêt de ligne avant l'arrivée prévue. "
-                + f"Coût de l'arrêt de ligne : {_money(data['line_stop_cost_per_hour'])}/heure ; exposition estimée {_money(exp['exposure'])}."
-            )
-        elif data["pessimistic"]["stockout_h"] > 0:
-            narrative = (
-                f"Criticité {rule} : pas de rupture avec le retard attendu, mais le scénario pessimiste provoque "
-                f"{data['pessimistic']['stockout_h']:.0f} h d'arrêt à {data['plant']} ({_money(data['pessimistic']['exposure'])})."
-            )
-        else:
-            cov = f"{exp['coverage_h']:.0f} h" if exp["coverage_h"] is not None else "un stock suffisant"
-            narrative = f"Criticité {rule} : {data['plant']} dispose de {cov} de couverture ; le retard n'entraîne pas d'arrêt de ligne."
+        narrative = self._impact_narrative(data, rule)
         trace.append(_step(state, "impact", "done", narrative))
         return {
             "impact": {
@@ -357,13 +340,56 @@ class AgentTeam:
         }
 
     @staticmethod
-    def _criticality(data: dict[str, Any]) -> str:
+    def _impact_narrative(data: dict[str, Any], rule: str) -> str:
         exp, pes = data["expected"], data["pessimistic"]
-        if exp["stockout_h"] > 0 and (data["criticality"] == "high" or exp["exposure"] > 100000):
+        plant = _lower_first(data["plant"])
+        head = (
+            f"Criticité {rule} : la cargaison transporte {data['quantity']:,} × {data['sku_name']}. ".replace(
+                ",", " "
+            )
+        )
+        if exp["stockout_h"] <= 0:
+            if pes["delay_stockout_h"] > 0:
+                return head + (
+                    f"Pas de rupture avec le retard attendu, mais le scénario pessimiste provoque "
+                    f"{pes['delay_stockout_h']:.0f} h d'arrêt à l'{plant} ({_money(pes['delay_exposure'])})."
+                )
+            cov = f"{exp['coverage_h']:.0f} h" if exp["coverage_h"] is not None else "un stock suffisant"
+            return (
+                head
+                + f"L'{plant} dispose de {cov} de couverture ; le retard n'entraîne pas d'arrêt de ligne."
+            )
+        stock = (
+            f"Le stock de l'{plant} est déjà épuisé. "
+            if exp["coverage_h"] is not None and exp["coverage_h"] < 1
+            else f"Le stock de l'{plant} tombe à zéro dans {exp['coverage_h']:.0f} h. "
+        )
+        rate = f"L'arrêt de ligne coûte {_money(data['line_stop_cost_per_hour'])}/heure. "
+        parts = []
+        if exp["delay_stockout_h"] > 0:
+            parts.append(
+                f"Le retard ajoute {exp['delay_stockout_h']:.0f} h d'arrêt, soit {_money(exp['delay_exposure'])} "
+                "imputables au retard."
+            )
+        else:
+            parts.append("Le retard n'ajoute pas d'heure d'arrêt.")
+        if exp["structural_stockout_h"] > 0:
+            parts.append(
+                f"Rupture structurelle : même à l'heure, la cargaison arriverait {exp['structural_stockout_h']:.0f} h "
+                f"après l'épuisement du stock ({_money(exp['structural_exposure'])}). C'est un problème de "
+                "réapprovisionnement, pas de transport."
+            )
+        return head + stock + rate + " ".join(parts)
+
+    @staticmethod
+    def _criticality(data: dict[str, Any]) -> str:
+        # Judged on what the delay causes; a structural shortage alone is reported, not escalated.
+        exp, pes = data["expected"], data["pessimistic"]
+        if exp["delay_stockout_h"] > 0 and (data["criticality"] == "high" or exp["delay_exposure"] > 100000):
             return "CRITIQUE"
-        if exp["stockout_h"] > 0:
+        if exp["delay_stockout_h"] > 0:
             return "HAUTE"
-        if pes["stockout_h"] > 0:
+        if pes["delay_stockout_h"] > 0 or exp["structural_stockout_h"] > 0:
             return "MOYENNE"
         return "FAIBLE"
 

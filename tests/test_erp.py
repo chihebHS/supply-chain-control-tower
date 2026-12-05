@@ -82,3 +82,41 @@ def test_cdc_sequence_numbers_increase(tenant, now) -> None:  # type: ignore[no-
         _command(now + timedelta(seconds=1), "air", "AIR-ORIGIN", order_id="TO-B"), now + timedelta(seconds=1)
     )[0]
     assert b.source.lsn > a.source.lsn
+
+
+def test_every_consumed_part_has_a_supply_lane(tenant) -> None:  # type: ignore[no-untyped-def]
+    supplied = {(s.plant, sku) for s in tenant.supply for sku in s.skus}
+    for plant, rows in tenant.consumption.items():
+        for sku in rows:
+            assert (plant, sku) in supplied, f"{plant} consumes {sku} but no lane brings it"
+
+
+def test_initial_stock_reaches_the_first_planned_arrival(tenant, now) -> None:  # type: ignore[no-untyped-def]
+    from tower.world.fleet import Fleet
+
+    rng = random.Random(7)
+    erp = ErpSimulator(tenant, rng)
+    fleet = Fleet(tenant, 40, rng)
+    for fe in sorted(fleet.populate(now), key=lambda fe: fe.vessel.promised_arrival):
+        erp.on_vessel_spawned(fe.vessel, now, snapshot=True)
+    erp.snapshot(now)
+    covered = 0
+    for key, eta in erp._first_plant_eta.items():
+        row = erp.inventory[key]
+        hours_left = row["on_hand"] / row["daily_consumption"] * 24
+        covered += hours_left >= (eta - now).total_seconds() / 3600
+    # Most parts are planned with safety stock; a few are deliberately too tight.
+    assert covered / len(erp._first_plant_eta) >= 0.7
+
+
+def test_shipment_quantity_follows_consumption_between_arrivals(tenant, now) -> None:  # type: ignore[no-untyped-def]
+    from tower.world.fleet import Fleet
+
+    rng = random.Random(11)
+    erp = ErpSimulator(tenant, rng)
+    fleet = Fleet(tenant, 60, rng)
+    for fe in sorted(fleet.populate(now), key=lambda fe: fe.vessel.promised_arrival):
+        erp.on_vessel_spawned(fe.vessel, now, snapshot=True)
+    for row in erp.shipments.values():
+        daily = tenant.consumption[row["plant_id"]][row["sku"]]
+        assert 2 * daily * 0.95 <= row["quantity"] <= 25 * daily * 1.1 + 1

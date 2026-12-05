@@ -112,3 +112,9 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Absolutely positioned children (screen-reader labels) must stay inside horizontal
+   scrollers; otherwise they widen the page on small screens. */
+.overflow-x-auto {
+  position: relative;
+}

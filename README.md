@@ -36,6 +36,8 @@ ERP CDC ───────┘                                                
    - Each prediction comes with its drivers (per-feature contributions).
    - The champion is served from the MLflow registry; a new version is promoted only if it beats the champion's PR-AUC on the same test set.
 5. **Prices the risk**: hours of plant stock left, line-stop cost per hour and customer penalties give the money at stake if the ship is late.
+   - Only the stoppage the delay causes counts as value at risk.
+   - A shortage that would happen even with an on-time ship is reported apart as a structural shortage. It is a planning problem, not a transport one.
 6. **Wakes the agents** when the risk crosses the company's threshold (about 1 % of shipments):
 
    | Agent | Job | Tools |

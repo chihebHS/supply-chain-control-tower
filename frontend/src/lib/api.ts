@@ -49,8 +49,15 @@ export interface Shipment {
   p_breach: number;
   expected_delay_h: number;
   value_at_risk: number;
+  /** Cost caused by the delay alone if the shipment breaches the SLA. */
   exposure_if_late: number;
+  /** Total hours without the part at the expected arrival (structural + delay). */
   stockout_h: number;
+  /** Extra stoppage hours caused by an SLA-breaching delay. */
+  delay_stockout_if_late_h?: number;
+  /** Hours without the part even if the ship arrived on time (a planning shortfall). */
+  structural_stockout_h?: number;
+  structural_exposure?: number;
   plant_coverage_h: number | null;
   risk_level: RiskLevel;
   model_version: string;
@@ -173,7 +180,16 @@ export interface Incident extends IncidentSummary {
     cargo_value: number;
     line_stop_cost_per_hour: number;
     customer: string | null;
-    expected: { coverage_h: number | null; stockout_h: number; exposure: number; stockout_at: string | null };
+    expected: {
+      coverage_h: number | null;
+      stockout_h: number;
+      exposure: number;
+      stockout_at: string | null;
+      delay_stockout_h?: number;
+      delay_exposure?: number;
+      structural_stockout_h?: number;
+      structural_exposure?: number;
+    };
   };
   plan?: { options: MitigationOption[]; recommended: string; rationale: string };
   report?: {

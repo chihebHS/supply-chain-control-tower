@@ -193,6 +193,8 @@ def build_gold(
     )
     feats = _with_impact(feats, tenant, inv, as_of)
     feats = feats.with_columns(
+        # Only the cost caused by the delay is at risk: a shortage that would happen even
+        # with an on-time ship is reported apart (structural_exposure), not priced as risk.
         (pl.col("p_breach") * pl.col("exposure_if_late")).round(0).alias("value_at_risk"),
         pl.when(pl.col("p_breach") >= tenant.risk.alert_threshold)
         .then(pl.lit("critical"))
@@ -239,7 +241,7 @@ def _with_impact(
         (pl.col("promised_arrival") + pl.duration(hours=pl.col("expected_delay_h"))).alias("_eta")
     ).sort("_eta")
     seen: dict[tuple[str, str], int] = {}
-    exp_now, exp_late, stockout, coverage = {}, {}, {}, {}
+    out: dict[str, dict[str, float | None]] = {}
     for r in order.iter_rows(named=True):
         key = (r["plant_id"], r["sku"])
         stock = inv.get(key, {"on_hand": 0, "daily_consumption": 0.0})
@@ -257,18 +259,20 @@ def _with_impact(
         )
         expected = assess(tenant, delay_h=max(0.0, r["expected_delay_h"]), **common)  # type: ignore[arg-type]
         late = assess(tenant, delay_h=max(r["expected_delay_h"], tenant.risk.sla_breach_hours), **common)  # type: ignore[arg-type]
-        exp_now[r["shipment_id"]] = expected.exposure
-        exp_late[r["shipment_id"]] = late.exposure
-        stockout[r["shipment_id"]] = expected.stockout_h
-        coverage[r["shipment_id"]] = None if expected.coverage_h == float("inf") else expected.coverage_h
+        out[r["shipment_id"]] = {
+            "exposure_expected": expected.delay_exposure,
+            "exposure_if_late": late.delay_exposure,
+            "stockout_h": expected.stockout_h,
+            "delay_stockout_if_late_h": late.delay_stockout_h,
+            "structural_stockout_h": expected.structural_stockout_h,
+            "structural_exposure": expected.structural_exposure,
+            "plant_coverage_h": None if expected.coverage_h == float("inf") else expected.coverage_h,
+            "inbound_before": float(seen.get(key, 0)),
+        }
         seen[key] = seen.get(key, 0) + int(r["quantity"])
     ids = feats["shipment_id"]
-    return feats.with_columns(
-        pl.Series("exposure_expected", [exp_now[i] for i in ids], dtype=pl.Float64),
-        pl.Series("exposure_if_late", [exp_late[i] for i in ids], dtype=pl.Float64),
-        pl.Series("stockout_h", [stockout[i] for i in ids], dtype=pl.Float64),
-        pl.Series("plant_coverage_h", [coverage[i] for i in ids], dtype=pl.Float64),
-    )
+    cols = next(iter(out.values())).keys()
+    return feats.with_columns(pl.Series(c, [out[i][c] for i in ids], dtype=pl.Float64) for c in cols)
 
 
 def _port_status(

@@ -89,11 +89,14 @@ class World:
         try:
             now = self.clock.now()
             if not self.resumed:
-                for ev in self.erp.snapshot(now):
-                    await self.bus.publish("erp.cdc", ev)
-                for fe in self.fleet.populate(now):
+                # Shipments first, in arrival order, so the initial plant stock and each
+                # shipment's quantity follow the replenishment plan.
+                fleet = sorted(self.fleet.populate(now), key=lambda fe: fe.vessel.promised_arrival)
+                for fe in fleet:
                     for ev in self.erp.on_vessel_spawned(fe.vessel, now, snapshot=True):
                         await self.bus.publish("erp.cdc", ev)
+                for ev in self.erp.snapshot(now):
+                    await self.bus.publish("erp.cdc", ev)
                 self._save()
             tasks = [self._tick_loop(), self._control_loop()]
             if self.s.sources.weather_enabled:

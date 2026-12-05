@@ -241,6 +241,8 @@ def assess_business_impact(ctx: ToolContext, shipment_id: str) -> dict[str, Any]
         promised_arrival=s["promised_arrival"],
         on_hand=int(stock["on_hand"]),
         daily_consumption=float(stock["daily_consumption"]),
+        # Same coverage as the Gold row: earlier shipments of this SKU to this plant count.
+        inbound_before=int(s.get("inbound_before") or 0),
     )
     expected = assess(ctx.tenant, delay_h=max(0.0, s["expected_delay_h"]), **common)  # type: ignore[arg-type]
     pessimistic = assess(

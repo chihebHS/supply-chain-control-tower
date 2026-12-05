@@ -20,6 +20,12 @@ from tower.world import physics
 from tower.world.fleet import Vessel
 
 INVENTORY_EMIT_EVERY_H = 3.0
+# Replenishment policy: plants hold a few days of safety stock beyond the next planned
+# arrival, and each shipment replaces what the plant consumes between two arrivals.
+SAFETY_DAYS = (1.5, 4.0)
+UNDER_PLANNED_SHARE = 0.12  # some part numbers are planned too tight (a structural shortage)
+UNDER_PLANNED_DAYS = (-1.0, 0.3)
+REPLENISH_GAP_DAYS = (2.0, 25.0)
 
 
 class ErpSimulator:
@@ -33,6 +39,9 @@ class ErpSimulator:
         self._pending_deliveries: list[tuple[datetime, str]] = []  # (when, shipment_id)
         self._since_emit_h = 0.0
         self._seq = 0
+        # Planned (on-time) arrival at the plant of the latest and the first shipment per key.
+        self._last_plant_eta: dict[tuple[str, str], datetime] = {}
+        self._first_plant_eta: dict[tuple[str, str], datetime] = {}
 
     # --- CDC plumbing -------------------------------------------------------------------
 
@@ -56,10 +65,18 @@ class ErpSimulator:
     # --- snapshot -------------------------------------------------------------------------
 
     def snapshot(self, now: datetime) -> list[CdcEvent]:
+        """Initial stock. Call it after the shipments in transit are known, so each plant
+        holds enough to reach its next planned arrival plus a few days of safety stock."""
         events = []
+        first = getattr(self, "_first_plant_eta", {})
         for plant, rows in self.t.consumption.items():
             for sku, daily in rows.items():
-                days = self.rng.uniform(1.5, 10.0)
+                eta = first.get((plant, sku))
+                if eta is None:
+                    days = self.rng.uniform(6.0, 12.0)
+                else:
+                    lo, hi = UNDER_PLANNED_DAYS if self.rng.random() < UNDER_PLANNED_SHARE else SAFETY_DAYS
+                    days = max(0.0, (eta - now).total_seconds() / 86400 + self.rng.uniform(lo, hi))
                 self.inventory[(plant, sku)] = {
                     "site_id": plant,
                     "sku": sku,
@@ -95,7 +112,7 @@ class ErpSimulator:
         for sku in self.rng.sample(supply.skus, k=min(n, len(supply.skus))):
             self._seq += 1
             daily = self.t.consumption.get(supply.plant, {}).get(sku, self._typical_daily(sku) * 0.5)
-            qty = int(daily * self.rng.uniform(4, 9))
+            qty = self._replenishment_qty(v, supply.plant, sku, daily, now)
             row: dict[str, Any] = {
                 "shipment_id": f"SHP-{now:%y%m}-{self._seq:05d}",
                 "mmsi": v.mmsi,
@@ -118,6 +135,24 @@ class ErpSimulator:
             v.shipment_ids.append(row["shipment_id"])
             events.append(self._event("shipments", "r" if snapshot else "c", None, self._iso(row), now))
         return events
+
+    def _replenishment_qty(self, v: Vessel, plant_id: str, sku: str, daily: float, now: datetime) -> int:
+        """Units consumed by the plant between the previous planned arrival and this one."""
+        if not hasattr(self, "_last_plant_eta"):  # state saved before this policy existed
+            self._last_plant_eta, self._first_plant_eta = {}, {}
+        key = (plant_id, sku)
+        port_lat, port_lon = v.route.points[-1]
+        km = self.t.road_km(self.t.plant(plant_id), _Site(port_lat, port_lon))
+        inland_h = (
+            km / self.t.transport.truck_speed_kmh + self.t.transport.handling_hours + physics.UNLOADING_H
+        )
+        eta = v.promised_arrival + timedelta(hours=inland_h)
+        previous = self._last_plant_eta.get(key, now)
+        lo, hi = REPLENISH_GAP_DAYS
+        gap_days = min(hi, max(lo, (eta - previous).total_seconds() / 86400))
+        self._last_plant_eta[key] = max(previous, eta)
+        self._first_plant_eta[key] = min(self._first_plant_eta.get(key, eta), eta)
+        return max(1, int(daily * gap_days * self.rng.uniform(0.95, 1.1)))
 
     def on_vessel_arrived(self, v: Vessel, now: datetime) -> list[CdcEvent]:
         events = []

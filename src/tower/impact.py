@@ -1,6 +1,15 @@
 """Business impact of a late shipment: when the destination plant runs out of the part,
 what a line stop costs, and the customer penalties that follow.
 
+The cost is split in two, because only one part of it is caused by the delay:
+
+- the **structural** shortage: hours the plant would be without the part even if the ship
+  arrived exactly on time (stock too low for the planned lead time, a planning problem);
+- the **delay** part: the extra hours of stoppage caused by the ship being late. This is
+  what the risk model prices (value at risk) and what a mitigation is judged against.
+
+The total is kept as well: a recovery plan has to cover the whole gap.
+
 Shared by the Gold layer (value at risk of every shipment) and the impact agent's tool
 (detailed assessment of one shipment), so both always give the same numbers.
 """
@@ -30,10 +39,14 @@ class Impact:
     expected_port_arrival: datetime
     expected_plant_arrival: datetime
     inland_h: float
-    stockout_h: float
+    stockout_h: float  # total hours without the part at the expected arrival
+    structural_stockout_h: float  # hours without the part even if the ship were on time
+    delay_stockout_h: float  # extra hours caused by the delay
     line_stop_cost: float
     customer_penalty: float
-    exposure: float
+    exposure: float  # total cost of the stoppage (structural + delay)
+    structural_exposure: float  # cost of the shortage that exists without any delay
+    delay_exposure: float  # cost caused by the delay alone
     currency: str
 
     def as_dict(self) -> dict[str, object]:
@@ -67,20 +80,26 @@ def assess(
     inbound_before: int = 0,
 ) -> Impact:
     """``inbound_before``: units of the same SKU reaching the plant before this shipment."""
-    port_arrival = promised_arrival + timedelta(hours=delay_h)
     inland = inland_hours(tenant, destination, plant_id)
+    port_arrival = promised_arrival + timedelta(hours=delay_h)
     plant_arrival = port_arrival + timedelta(hours=inland)
+    on_time_plant_arrival = promised_arrival + timedelta(hours=inland)
     criticality = tenant.sku(sku).criticality
     if daily_consumption <= 0:
-        coverage_h, stockout_at, stockout_h = float("inf"), None, 0.0
+        coverage_h, stockout_at = float("inf"), None
+        stockout_h = structural_h = 0.0
     else:
         coverage_h = (on_hand + inbound_before) / daily_consumption * 24
         stockout_at = as_of + timedelta(hours=coverage_h)
         stockout_h = max(0.0, (plant_arrival - stockout_at).total_seconds() / 3600)
+        structural_h = min(stockout_h, max(0.0, (on_time_plant_arrival - stockout_at).total_seconds() / 3600))
+    delay_h_out = stockout_h - structural_h
     plant = tenant.plant(plant_id)
-    line_stop = stockout_h * plant.line_stop_cost_per_hour * CRITICALITY_FACTOR[criticality]
     customer = next((c for c in tenant.customers if c.id == customer_id), None)
-    penalty = (customer.penalty_per_day if customer else 0.0) * stockout_h / 24
+    per_hour_line = plant.line_stop_cost_per_hour * CRITICALITY_FACTOR[criticality]
+    per_hour_penalty = (customer.penalty_per_day if customer else 0.0) / 24
+    line_stop = stockout_h * per_hour_line
+    penalty = stockout_h * per_hour_penalty
     return Impact(
         shipment_id=shipment_id,
         plant_id=plant_id,
@@ -94,8 +113,12 @@ def assess(
         expected_plant_arrival=plant_arrival,
         inland_h=round(inland, 1),
         stockout_h=round(stockout_h, 1),
+        structural_stockout_h=round(structural_h, 1),
+        delay_stockout_h=round(delay_h_out, 1),
         line_stop_cost=round(line_stop),
         customer_penalty=round(penalty),
         exposure=round(line_stop + penalty),
+        structural_exposure=round(structural_h * (per_hour_line + per_hour_penalty)),
+        delay_exposure=round(delay_h_out * (per_hour_line + per_hour_penalty)),
         currency=tenant.currency,
     )
