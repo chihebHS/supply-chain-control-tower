@@ -17,7 +17,7 @@ import time
 import uuid
 from collections import deque
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +36,8 @@ from tower.tenant import Tenant
 log = logging.getLogger(__name__)
 
 OPEN = ("investigating", "awaiting_approval")
+# A deferred plan is re-examined this many simulated hours before its launch deadline.
+FOLLOW_UP_LEAD_H = 24.0
 
 
 class IncidentStore:
@@ -86,6 +88,34 @@ class IncidentStore:
             ).fetchone()
         return json.loads(row[0]) if row else None
 
+    def latest_for(self, shipment_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._db.execute(
+                "SELECT doc FROM incidents WHERE shipment_id = ? ORDER BY created_at DESC LIMIT 1",
+                (shipment_id,),
+            ).fetchone()
+        return json.loads(row[0]) if row else None
+
+
+def is_repeat_alert(
+    previous: dict[str, Any] | None, alert: dict[str, Any], cooldown_h: float, jump: float
+) -> bool:
+    """True when a model alert only repeats a recent investigation of the same shipment.
+
+    Times are the model's ``as_of`` (simulated clock), so the cooldown follows the
+    simulation speed."""
+    if previous is None:
+        return False
+    before = previous.get("alert") or {}
+    try:
+        then = datetime.fromisoformat(before["as_of"])
+        now = datetime.fromisoformat(alert["as_of"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    recent = (now - then).total_seconds() / 3600 < cooldown_h
+    rose = float(alert.get("p_breach", 0)) - float(before.get("p_breach", 0)) > jump
+    return recent and not rose
+
 
 class IncidentService:
     def __init__(
@@ -133,7 +163,9 @@ class IncidentService:
 
     # --- alerts ---------------------------------------------------------------------------------
 
-    async def handle_alert(self, alert: dict[str, Any], manual: bool = False) -> dict[str, Any] | None:
+    async def handle_alert(
+        self, alert: dict[str, Any], manual: bool = False, trigger: str | None = None
+    ) -> dict[str, Any] | None:
         if not self.s.agents.enabled:
             return None
         async with self._lock:
@@ -141,6 +173,12 @@ class IncidentService:
             existing = self.store.open_for(sid)
             if existing:
                 return existing
+            a = self.s.agents
+            if not manual and is_repeat_alert(
+                self.store.latest_for(sid), alert, a.realert_cooldown_h, a.realert_risk_jump
+            ):
+                log.info("alert for %s skipped: investigated recently at a similar risk", sid)
+                return None
             now = time.monotonic()
             while self._recent and now - self._recent[0] > 3600:
                 self._recent.popleft()
@@ -154,7 +192,7 @@ class IncidentService:
                 "shipment_id": sid,
                 "status": "investigating",
                 "mode": self.mode,
-                "trigger": "manual" if manual else "model",
+                "trigger": trigger or ("manual" if manual else "model"),
                 "alert": alert,
                 "created_at": datetime.now(UTC).isoformat(),
                 "trace": [],
@@ -176,6 +214,41 @@ class IncidentService:
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
         return doc
+
+    async def follow_up_deferred(self, as_of: datetime, in_transit: dict[str, dict[str, Any]]) -> int:
+        """Reopen deferred plans as their launch deadline approaches.
+
+        A deferral ("W") spends nothing today but promises a new look before the latest
+        time the chosen option can still be launched. ``as_of`` is the model's clock and
+        ``in_transit`` maps shipment ids to their current Gold row."""
+        reopened = 0
+        for doc in self.store.list(500):
+            option = (doc.get("report") or {}).get("recommended_option") or {}
+            if doc.get("status") != "monitoring" or option.get("id") != "W" or doc.get("followed_up_by"):
+                continue
+            try:
+                deadline = datetime.fromisoformat(option["decide_by"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if as_of < deadline - timedelta(hours=FOLLOW_UP_LEAD_H):
+                continue
+            row = in_transit.get(doc["shipment_id"])
+            if row is None:
+                doc["followed_up_by"] = "arrived"  # the shipment reached the plant meanwhile
+            else:
+                alert = {
+                    "shipment_id": doc["shipment_id"],
+                    "p_breach": row["p_breach"],
+                    "expected_delay_h": row["expected_delay_h"],
+                    "value_at_risk": row["value_at_risk"],
+                    "as_of": as_of.isoformat(),
+                    "model_version": row.get("model_version"),
+                }
+                new = await self.handle_alert(alert, manual=True, trigger="follow_up")
+                doc["followed_up_by"] = new["id"] if new else "skipped"
+                reopened += 1
+            self.store.save(doc)
+        return reopened
 
     def _emitter(self, doc: dict[str, Any]) -> Callable[[TraceStep], None]:
         loop = asyncio.get_running_loop()

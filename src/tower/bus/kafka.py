@@ -19,7 +19,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
+from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, TopicPartition
 from aiokafka.admin import AIOKafkaAdminClient, NewTopic
 from aiokafka.errors import TopicAlreadyExistsError
 from pydantic import BaseModel
@@ -122,6 +122,34 @@ class KafkaBus:
             key_deserializer=lambda k: k.decode() if k else None,
             max_poll_records=5000,
         )
+
+    async def skip_to_end(self, topics: Iterable[str], group: str) -> int:
+        """Commit the end of each topic for ``group``, so its next run ignores every message
+        published so far. Used after a reset: old messages belong to the previous world.
+        The group's consumers must be stopped. Returns the number of partitions moved."""
+        admin = AIOKafkaAdminClient(**self._common())
+        await admin.start()
+        try:
+            described = await admin.describe_topics([self.s.topic(t) for t in topics])
+        finally:
+            await admin.close()
+        tps = [
+            TopicPartition(d["topic"], part["partition"])
+            for d in described
+            if not d.get("error_code")
+            for part in d["partitions"]
+        ]
+        if not tps:
+            return 0
+        consumer = AIOKafkaConsumer(**self._common(), group_id=group, enable_auto_commit=False)
+        await consumer.start()
+        try:
+            consumer.assign(tps)
+            ends = await consumer.end_offsets(tps)
+            await consumer.commit({tp: ends[tp] for tp in tps})
+            return len(tps)
+        finally:
+            await consumer.stop()
 
     def logical(self, topic: str) -> str:
         prefix = self.s.bus.topic_prefix

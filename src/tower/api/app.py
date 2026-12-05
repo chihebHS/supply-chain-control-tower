@@ -107,13 +107,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             await consumer.stop()
 
+    async def follow_up_loop() -> None:
+        # Deferred plans come back to the agents before their launch deadline.
+        while True:
+            await asyncio.sleep(30)
+            try:
+                df = cache.get("gold", "shipment_risk")
+                if df is None or df.is_empty():
+                    continue
+                rows = {r["shipment_id"]: r for r in df.iter_rows(named=True)}
+                await incidents.follow_up_deferred(df["as_of"].max(), rows)  # type: ignore[arg-type]
+            except Exception:
+                log.exception("deferred plan follow-up failed")
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         if s.env == "local":
             await wait_for_broker(s)
         await bus.start()
         await incidents.start()
-        tasks = [asyncio.create_task(live.run()), asyncio.create_task(alert_loop())]
+        tasks = [
+            asyncio.create_task(live.run()),
+            asyncio.create_task(alert_loop()),
+            asyncio.create_task(follow_up_loop()),
+        ]
         try:
             yield
         finally:

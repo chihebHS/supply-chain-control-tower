@@ -186,6 +186,26 @@ def reset(yes: bool = typer.Option(False, "--yes", help="Do not ask for confirma
     for t in targets:
         if t.exists() and "://" not in str(t):
             shutil.rmtree(t)
+    # The bus still holds the previous world's messages. Move every consumer group past
+    # them, or the fresh lake and ERP would replay positions, CDC and commands from it.
+    from tower.bus.kafka import RAW_TOPICS, KafkaBus
+
+    groups = {
+        s.bus.consumer_group: [*RAW_TOPICS, "dlq"],
+        "tower-world": ["control.scenarios", "erp.commands"],
+        "tower-agents": ["risk.alerts"],
+    }
+
+    async def skip() -> None:
+        bus = KafkaBus(s)
+        for group, topics in groups.items():
+            n = await bus.skip_to_end(topics, group)
+            typer.echo(f"{group}: {n} partitions moved past old messages")
+
+    try:
+        _run(skip())
+    except Exception as exc:  # broker down: files are reset, offsets are not
+        typer.echo(f"bus offsets not reset ({type(exc).__name__}); start the broker and run reset again")
     typer.echo("reset done")
 
 

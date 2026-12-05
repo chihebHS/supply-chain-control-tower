@@ -89,6 +89,11 @@ class PipelineSettings(BaseModel):
 class AgentSettings(BaseModel):
     enabled: bool = True
     max_incidents_per_hour: int = 8
+    # A shipment whose risk hovers around the threshold re-enters "critical" many times.
+    # A new model alert reopens it only after this many simulated hours, or if the risk
+    # rose by more than ``realert_risk_jump`` since the last investigation.
+    realert_cooldown_h: float = 24.0
+    realert_risk_jump: float = 0.10
     slack_webhook_url: SecretStr | None = None
 
 

@@ -240,7 +240,7 @@ export default function IncidentPage({ params }: { params: Promise<{ id: string 
               {r?.title ?? `Enquête sur la cargaison ${inc.shipment_id}`}
             </h1>
             <p className="mt-1 text-[13px] text-ink-2">
-              Déclenché le {dateTime(inc.created_at)} par {inc.trigger === "manual" || inc.trigger === "manuel" ? "un opérateur" : "le modèle"}, risque{" "}
+              Déclenché le {dateTime(inc.created_at)} par {TRIGGER_LABEL[inc.trigger] ?? "le modèle"}, risque{" "}
               {Math.round(inc.alert.p_breach * 100)} %. Agents {inc.mode === "llm" ? "LLM (Groq)" : "en mode déterministe"}.{" "}
               <Link href={`/expeditions?id=${inc.shipment_id}`} className="text-sounding-ink hover:underline">
                 Voir la cargaison
@@ -423,3 +423,10 @@ function ImpactSplit({ imp }: { imp: Impact }) {
     </div>
   );
 }
+
+const TRIGGER_LABEL: Record<string, string> = {
+  model: "le modèle",
+  manual: "un opérateur",
+  manuel: "un opérateur",
+  follow_up: "une relance automatique, la date limite d'un plan différé approchant",
+};

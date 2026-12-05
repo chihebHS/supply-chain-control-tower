@@ -55,7 +55,7 @@ ERP CDC ───────┘                                                
 
 ## Interface
 
-A Next.js 16 app in French, on a light nautical-chart theme. It has six pages:
+A Next.js 16 app in French, on a light nautical-chart theme. A complete user guide in French is in [`docs/mode-emploi.md`](docs/mode-emploi.md). It has six pages:
 
 | Page | What you see |
 |---|---|

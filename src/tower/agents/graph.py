@@ -491,8 +491,8 @@ class AgentTeam:
                 f"Rien ne presse : le stock de l'usine tient encore {days:.0f} jours. La meilleure parade, "
                 f"l'option {plan['id']} ({plan['label'].lower()}, {_money(plan['cost'])}, délai {plan['lead_time_h']:.0f} h), "
                 f"peut être lancée jusqu'au {_date(best['decide_by'])}. D'ici là, le retard peut se résorber et une commande "
-                "de réapprovisionnement standard coûte moins cher qu'un envoi d'urgence : aucune dépense maintenant, "
-                "réévaluation à chaque cycle de prédiction."
+                "de réapprovisionnement standard coûte moins cher qu'un envoi d'urgence : aucune dépense maintenant. "
+                "Les agents réexamineront la cargaison 24 h avant cette date limite."
             )
         if best["mode"] == "none":
             return "Aucune option ne coûte moins que l'exposition qu'elle évite : surveillance renforcée sans action."
