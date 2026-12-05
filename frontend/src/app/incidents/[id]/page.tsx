@@ -296,7 +296,7 @@ export default function IncidentPage({ params }: { params: Promise<{ id: string 
           {inc.plan && (
             <Panel title="Options de contournement" pad={false}>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-[13px]">
+                <table className="w-full min-w-[760px] text-left text-[13px]">
                   <thead className="border-b border-rule text-[12px] text-ink-3">
                     <tr>
                       <th className="px-4 py-2 font-medium">Option</th>
@@ -304,6 +304,7 @@ export default function IncidentPage({ params }: { params: Promise<{ id: string 
                       <th className="px-3 py-2 text-right font-medium">Coût</th>
                       <th className="px-3 py-2 text-right font-medium">Délai</th>
                       <th className="px-3 py-2 text-right font-medium">Arrêt résiduel</th>
+                      <th className="px-3 py-2 text-right font-medium">À lancer avant</th>
                       <th className="px-4 py-2 text-right font-medium">Bénéfice net</th>
                     </tr>
                   </thead>
@@ -322,6 +323,9 @@ export default function IncidentPage({ params }: { params: Promise<{ id: string 
                           <td className="readout px-3 py-2.5 text-right">{money(o.cost)}</td>
                           <td className="readout px-3 py-2.5 text-right">{o.mode === "none" ? "–" : hours(o.lead_time_h)}</td>
                           <td className="readout px-3 py-2.5 text-right">{hours(o.residual_stockout_h)}</td>
+                          <td className="px-3 py-2.5 text-right whitespace-nowrap text-ink-2">
+                            {o.decide_by ? dateTime(o.decide_by) : "–"}
+                          </td>
                           <td className={`readout px-4 py-2.5 text-right font-medium ${o.net_benefit > 0 ? "text-ok" : "text-ink-2"}`}>
                             {money(o.net_benefit, true)}
                           </td>

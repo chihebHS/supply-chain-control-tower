@@ -158,6 +158,10 @@ export interface MitigationOption {
   residual_stockout_h: number;
   avoided_exposure: number;
   net_benefit: number;
+  /** Latest time to launch the option and still beat the stock-out. */
+  decide_by?: string | null;
+  /** Set on the deferral option: which option to launch later if the risk holds. */
+  deferred_option?: string;
 }
 
 export interface Incident extends IncidentSummary {

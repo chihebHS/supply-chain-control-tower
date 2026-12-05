@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import timedelta
+
 import polars as pl
 import pytest
 
@@ -67,3 +69,45 @@ def test_grounding_check_flags_invented_numbers() -> None:
     tools = [{"exposure": 8276575, "stockout_h": 291}]
     assert ungrounded_numbers("Exposition de 8 276 575 € et 291 h d'arrêt.", tools) == []
     assert ungrounded_numbers("Exposition de 9 999 999 €.", tools) == ["9 999 999"]
+
+
+def _opt(oid: str, net: float, cost: float, lead: float) -> dict:  # type: ignore[type-arg]
+    return {
+        "id": oid,
+        "label": f"Option {oid}",
+        "mode": "air",
+        "cost": cost,
+        "lead_time_h": lead,
+        "residual_stockout_h": 0.0,
+        "avoided_exposure": net + cost,
+        "net_benefit": net,
+    }
+
+
+def test_distant_stockout_defers_the_spending(now) -> None:  # type: ignore[no-untyped-def]
+    from tower.agents.tools import _add_deferral, best_option
+
+    options = [_opt("C", 100_000, 28_000, 30)]
+    _add_deferral(options, now, hours_to_stockout=500)
+    best = best_option(options)
+    assert best["id"] == "W"
+    assert best["cost"] == 0
+    assert best["deferred_option"] == "C"
+    # Launch deadline: stock-out minus lead time minus the safety margin.
+    assert best["decide_by"] == (now + timedelta(hours=500 - 30 - 12)).isoformat()
+
+
+def test_imminent_stockout_acts_now(now) -> None:  # type: ignore[no-untyped-def]
+    from tower.agents.tools import _add_deferral, best_option
+
+    options = [_opt("C", 100_000, 28_000, 30)]
+    _add_deferral(options, now, hours_to_stockout=60)
+    assert best_option(options)["id"] == "C"
+
+
+def test_no_deferral_when_no_option_pays_off(now) -> None:  # type: ignore[no-untyped-def]
+    from tower.agents.tools import _add_deferral
+
+    options = [_opt("C", -5_000, 28_000, 30)]
+    _add_deferral(options, now, hours_to_stockout=500)
+    assert [o["id"] for o in options] == ["C"]

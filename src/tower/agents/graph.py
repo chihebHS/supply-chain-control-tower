@@ -78,6 +78,14 @@ def _step(state: IncidentState, agent: str, status: str, message: str, tool: str
     return step
 
 
+def _date(iso: str) -> str:
+    d = datetime.fromisoformat(iso)
+    return f"{d.day} {_MONTHS[d.month - 1]} à {d:%H:%M} UTC"
+
+
+_MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
+
+
 def _money(v: float) -> str:
     return f"{v:,.0f} €".replace(",", " ")
 
@@ -415,7 +423,9 @@ class AgentTeam:
                     "Tu es l'agent Stratège logistique. Les options de contournement ont été chiffrées par le simulateur "
                     "(coût, délai, rupture résiduelle, exposition évitée, bénéfice net). Tu peux vérifier les stocks voisins "
                     "(find_stock_alternatives) ou un devis aérien (quote_air_freight). Recommande UNE option par son identifiant "
-                    "et justifie-la en français, avec les chiffres des options."
+                    "et justifie-la en français, avec les chiffres des options. Chaque option indique decide_by, l'heure limite "
+                    "pour la lancer. Si l'option W (différer) existe, rien n'oblige à dépenser aujourd'hui : préfère-la sauf "
+                    "raison chiffrée contraire."
                 )
                 tools = [
                     self._tool(T.find_stock_alternatives, "find_stock_alternatives"),
@@ -474,6 +484,16 @@ class AgentTeam:
 
     @staticmethod
     def _rationale(best: dict[str, Any], options: list[dict[str, Any]]) -> str:
+        if best["id"] == "W":
+            plan = next(o for o in options if o["id"] == best["deferred_option"])
+            days = best["hours_to_stockout"] / 24
+            return (
+                f"Rien ne presse : le stock de l'usine tient encore {days:.0f} jours. La meilleure parade, "
+                f"l'option {plan['id']} ({plan['label'].lower()}, {_money(plan['cost'])}, délai {plan['lead_time_h']:.0f} h), "
+                f"peut être lancée jusqu'au {_date(best['decide_by'])}. D'ici là, le retard peut se résorber et une commande "
+                "de réapprovisionnement standard coûte moins cher qu'un envoi d'urgence : aucune dépense maintenant, "
+                "réévaluation à chaque cycle de prédiction."
+            )
         if best["mode"] == "none":
             return "Aucune option ne coûte moins que l'exposition qu'elle évite : surveillance renforcée sans action."
         others = [o for o in options if o["id"] != best["id"] and o["mode"] != "none"]
@@ -534,11 +554,17 @@ class AgentTeam:
                     )
                 )
         if brief is None:
-            steps = (
-                [f"Valider l'option {chosen['id']} : {chosen['label']}"]
-                if chosen["mode"] != "none"
-                else ["Maintenir la surveillance de la cargaison"]
-            )
+            if chosen["id"] == "W":
+                steps = [
+                    "Passer une commande de réapprovisionnement standard pour couvrir la rupture structurelle"
+                    if state["impact"]["expected"].get("structural_stockout_h", 0) > 0
+                    else "Maintenir la surveillance de la cargaison",
+                    f"Si le risque se confirme, lancer l'option {chosen['deferred_option']} avant le {_date(chosen['decide_by'])}",
+                ]
+            elif chosen["mode"] != "none":
+                steps = [f"Valider l'option {chosen['id']} : {chosen['label']}"]
+            else:
+                steps = ["Maintenir la surveillance de la cargaison"]
             steps += [
                 f"Informer {state['impact'].get('customer') or 'le client'} du risque de retard",
                 "Réévaluer au prochain cycle de prédiction",

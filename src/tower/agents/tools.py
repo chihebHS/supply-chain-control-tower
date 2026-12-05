@@ -40,6 +40,12 @@ class ToolContext:
     live_news: bool = True
 
 
+# A plan whose latest launch time is further away than this is not urgent: it is deferred.
+DECISION_HORIZON_H = 72.0
+# Units must reach the plant this long before the stock runs out.
+LAUNCH_MARGIN_H = 12.0
+
+
 def _shipment(ctx: ToolContext, shipment_id: str) -> dict[str, Any]:
     df = ctx.lake.read("gold", "shipment_risk")
     if df is None:
@@ -353,6 +359,12 @@ def build_options(ctx: ToolContext, shipment_id: str, impact: dict[str, Any]) ->
                 "residual_stockout_h": round(residual, 1),
                 "avoided_exposure": round(avoided),
                 "net_benefit": round(avoided - cost),
+                # Latest time to launch it and still arrive before the plant runs out.
+                "decide_by": (
+                    (as_of + timedelta(hours=hours_to_stockout - lead_h - LAUNCH_MARGIN_H)).isoformat()
+                    if math.isfinite(hours_to_stockout)
+                    else None
+                ),
             }
         )
 
@@ -386,6 +398,7 @@ def build_options(ctx: ToolContext, shipment_id: str, impact: dict[str, Any]) ->
             air["lead_time_h"],
             None,
         )
+    _add_deferral(options, as_of, hours_to_stockout)
     options.append(
         {
             "id": "Z",
@@ -403,7 +416,40 @@ def build_options(ctx: ToolContext, shipment_id: str, impact: dict[str, Any]) ->
     return options
 
 
+def _add_deferral(options: list[dict[str, Any]], as_of: datetime, hours_to_stockout: float) -> None:
+    """When the plant has stock for longer than the decision horizon, nothing needs to be
+    bought today: the best option can still be launched later, once the forecast is firmer
+    (a delay can shrink, and a standard replenishment order is cheaper than emergency
+    freight). The deferral keeps the best option's outcome and costs nothing now."""
+    actionable = [o for o in options if o["mode"] != "none" and o["net_benefit"] > 0]
+    if not actionable or not math.isfinite(hours_to_stockout):
+        return
+    best = max(actionable, key=lambda o: (o["net_benefit"], -o["cost"]))
+    slack_h = hours_to_stockout - best["lead_time_h"] - LAUNCH_MARGIN_H
+    if slack_h < DECISION_HORIZON_H:
+        return
+    decide_by = as_of + timedelta(hours=slack_h)
+    options.append(
+        {
+            "id": "W",
+            "label": f"Différer : lancer l'option {best['id']} au plus tard le {decide_by:%d/%m à %H:%M} UTC si le risque se confirme",
+            "mode": "none",
+            "quantity": 0,
+            "source_site": None,
+            "cost": 0,
+            "lead_time_h": 0,
+            "residual_stockout_h": best["residual_stockout_h"],
+            "avoided_exposure": best["avoided_exposure"],
+            "net_benefit": best["net_benefit"],
+            "decide_by": decide_by.isoformat(),
+            "deferred_option": best["id"],
+            "hours_to_stockout": round(hours_to_stockout, 1),
+        }
+    )
+
+
 def best_option(options: list[dict[str, Any]]) -> dict[str, Any]:
+    # At equal net benefit the cheaper option wins, so a deferral beats spending today.
     return max(options, key=lambda o: (o["net_benefit"], -o["cost"]))
 
 
