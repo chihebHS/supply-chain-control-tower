@@ -6,16 +6,16 @@ ports:
   CNSHA: {name: Shanghai, country: CN, lat: 31.23, lon: 121.80}
   CNYTN: {name: Yantian (Shenzhen), country: CN, lat: 22.55, lon: 114.28}
   KRPUS: {name: Busan, country: KR, lat: 35.08, lon: 129.06}
-  SGSIN: {name: Singapore, country: SG, lat: 1.26, lon: 103.84}
+  SGSIN: {name: Singapour, search: Singapore, country: SG, lat: 1.26, lon: 103.84}
   INNSA: {name: Nhava Sheva (Mumbai), country: IN, lat: 18.95, lon: 72.94}
   USNYC: {name: New York, country: US, lat: 40.66, lon: -74.05}
   BRSSZ: {name: Santos, country: BR, lat: -23.98, lon: -46.30}
   NLRTM: {name: Rotterdam, country: NL, lat: 51.95, lon: 4.05}
-  DEHAM: {name: Hamburg, country: DE, lat: 53.54, lon: 9.97}
-  BEANR: {name: Antwerp, country: BE, lat: 51.30, lon: 4.30}
+  DEHAM: {name: Hambourg, search: Hamburg, country: DE, lat: 53.54, lon: 9.97}
+  BEANR: {name: Anvers, search: Antwerp, country: BE, lat: 51.30, lon: 4.30}
   FRLEH: {name: Le Havre, country: FR, lat: 49.48, lon: 0.11}
   ESALG: {name: Algeciras, country: ES, lat: 36.13, lon: -5.43}
-  ITGOA: {name: Genoa, country: IT, lat: 44.40, lon: 8.92}
+  ITGOA: {name: Gênes, search: Genoa, country: IT, lat: 44.40, lon: 8.92}
 
 # Named legs, each a list of [lat, lon]. Routes are concatenations of legs.
 legs:

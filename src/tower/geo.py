@@ -29,10 +29,15 @@ EARTH_RADIUS_NM = 3440.065
 @dataclass(frozen=True)
 class Port:
     locode: str
-    name: str
+    name: str  # display name, in the interface's language
     country: str
     lat: float
     lon: float
+    search: str = ""  # name used in English news searches, when it differs
+
+    @property
+    def search_name(self) -> str:
+        return self.search or self.name.split(" (")[0]
 
     @property
     def cell(self) -> str:
@@ -133,7 +138,14 @@ def _geography() -> dict:  # type: ignore[type-arg]
 @lru_cache
 def ports() -> dict[str, Port]:
     return {
-        code: Port(locode=code, name=p["name"], country=p["country"], lat=p["lat"], lon=p["lon"])
+        code: Port(
+            locode=code,
+            name=p["name"],
+            country=p["country"],
+            lat=p["lat"],
+            lon=p["lon"],
+            search=p.get("search", ""),
+        )
         for code, p in _geography()["ports"].items()
     }
 

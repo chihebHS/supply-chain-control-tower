@@ -20,7 +20,7 @@ const AGENTS: { id: TraceStep["agent"] | "human"; name: string; role: string; Ic
   { id: "human", name: "Validation humaine", role: "Un responsable approuve ou rejette le plan", Icon: UserCheck },
 ];
 
-type LaneState = "idle" | "active" | "done" | "waiting";
+type LaneState = "idle" | "active" | "done" | "waiting" | "skipped";
 
 function laneStates(inc: Incident): LaneState[] {
   const byAgent = (a: string) => inc.trace.filter((t) => t.agent === a);
@@ -30,7 +30,9 @@ function laneStates(inc: Incident): LaneState[] {
     if (steps.some((s) => s.status === "waiting")) return "done";
     return steps.some((s) => s.status === "done") ? "done" : "active";
   });
-  const human: LaneState = inc.decision ? "done" : inc.status === "awaiting_approval" ? "waiting" : "idle";
+  // No human step when the plan needs no approval: nothing sent, or within the spending limit.
+  const closedWithout = !inc.decision && ["monitoring", "executed"].includes(inc.status);
+  const human: LaneState = inc.decision ? "done" : inc.status === "awaiting_approval" ? "waiting" : closedWithout ? "skipped" : "idle";
   return [...states, human];
 }
 
@@ -38,7 +40,7 @@ function Timeline({ inc }: { inc: Incident }) {
   const root = useRef<HTMLOListElement>(null);
   const seen = useRef(0);
   const states = laneStates(inc);
-  const reached = states.reduce((n, s, i) => (s !== "idle" ? i : n), 0);
+  const reached = states.reduce((n, s, i) => (s !== "idle" && s !== "skipped" ? i : n), 0);
   const progress = reached / (AGENTS.length - 1);
 
   useGSAP(
@@ -97,7 +99,17 @@ function Timeline({ inc }: { inc: Incident }) {
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <h3 className="text-[14px] font-semibold">{name}</h3>
                 <span className="text-[12px] text-ink-3">
-                  {st === "active" ? "travaille" : st === "waiting" ? "attend votre décision" : st === "done" ? "terminé" : "en attente"}
+                  {st === "active"
+                    ? "travaille"
+                    : st === "waiting"
+                      ? "attend votre décision"
+                      : st === "done"
+                        ? "terminé"
+                        : st === "skipped"
+                          ? inc.status === "executed"
+                            ? "non requise, coût sous le seuil de validation"
+                            : "non requise, aucun ordre à envoyer"
+                          : "en attente"}
                 </span>
               </div>
               <p className="text-[12.5px] text-ink-3">{role}</p>

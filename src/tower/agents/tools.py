@@ -133,7 +133,7 @@ def search_disruption_news(ctx: ToolContext, port: str) -> dict[str, Any]:
     on_lanes = [e for e in events if e["port"] is None]
     live: list[dict[str, Any]] = []
     if ctx.live_news:
-        name = ports()[port].name.split(" (")[0]
+        name = ports()[port].search_name
         try:
             r = httpx.get(
                 gdelt.DOC_URL,
