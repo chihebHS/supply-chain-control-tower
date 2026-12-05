@@ -42,7 +42,7 @@ function Coverage({ h }: { h: number | null }) {
         <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.min(1, h / COVER_MAX_H) * 100}%`, background: tone }} />
       </span>
       <span className="readout w-[52px] text-right">{hours(h)}</span>
-      <span className="sr-only">{label}</span>
+      <span className={`text-[12px] ${h < 72 ? "font-medium text-ink" : "text-ink-3"}`}>{label}</span>
     </div>
   );
 }
@@ -50,8 +50,12 @@ function Coverage({ h }: { h: number | null }) {
 export default function CompanyPage() {
   const { data: t, error } = usePoll<Tenant>("/api/tenant", 0);
   const { data: inv } = usePoll<InventoryRow[]>("/api/inventory", 10000);
-  const plants = (inv ?? []).filter((r) => r.is_plant);
-  const short = plants.filter((r) => r.coverage_h != null && r.coverage_h < 24).length;
+  // Lowest coverage first: the parts about to run out are what the reader looks for.
+  const plants = (inv ?? [])
+    .filter((r) => r.is_plant)
+    .sort((a, b) => (a.coverage_h ?? Infinity) - (b.coverage_h ?? Infinity));
+  const shortRows = plants.filter((r) => r.coverage_h != null && r.coverage_h < 24);
+  const short = shortRows.length;
 
   return (
     <div className="min-h-dvh">
@@ -75,8 +79,21 @@ export default function CompanyPage() {
               <Stat label="Rupture de SLA au-delà de" value={hours(t.risk.sla_breach_hours)} />
               <Stat label="Agents mobilisés au-delà de" value={pct(t.risk.alert_threshold)} sub="de probabilité de rupture" />
               <Stat label="Validation humaine au-delà de" value={money(t.risk.approval_required_above)} sub="de dépense engagée" />
-              <Stat label="Usines sous un jour de stock" value={num(short)} tone={short ? "crit" : "ok"} sub={`sur ${plants.length} couples usine et article`} />
+              <Stat label="Articles sous un jour de stock" value={num(short)} tone={short ? "crit" : "ok"} sub={`sur ${plants.length} articles suivis en usine`} />
             </div>
+            {short > 0 && (
+              <div className="mt-4 rounded-[8px] border border-crit/40 bg-crit-wash px-3 py-2.5 text-[13px]">
+                <p className="font-medium text-crit-ink">Stock de moins d&apos;un jour :</p>
+                <ul className="mt-1 space-y-0.5 text-ink">
+                  {shortRows.map((r) => (
+                    <li key={`${r.site_id}-${r.sku}`}>
+                      {r.site_name}, {r.sku_name} : <span className="readout">{hours(r.coverage_h)}</span> de production couverte
+                      {r.inbound_qty > 0 ? `, ${num(r.inbound_qty)} unités en mer` : ", rien en mer"}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </Panel>
 
           <Panel title="Couverture de stock des usines" pad={false} aside="Heures de production couvertes par le stock présent">
@@ -95,7 +112,7 @@ export default function CompanyPage() {
                   </thead>
                   <tbody className="divide-y divide-rule">
                     {plants.map((r) => (
-                      <tr key={`${r.site_id}-${r.sku}`}>
+                      <tr key={`${r.site_id}-${r.sku}`} className={r.coverage_h != null && r.coverage_h < 24 ? "bg-crit-wash" : undefined}>
                         <td className="px-4 py-2">{r.site_name}</td>
                         <td className="px-3 py-2">{r.sku_name}</td>
                         <td className="readout px-3 py-2 text-right">{num(r.on_hand)}</td>
